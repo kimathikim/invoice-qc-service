@@ -197,3 +197,160 @@ class TestLineItemExtractor:
         # The text pattern matching may or may not find items depending on spacing
         # This is expected - text extraction is best-effort
         assert isinstance(items, list)
+
+
+class TestInvoiceExtractorLineItemBuilding:
+    """Test line item building with edge cases for quantity handling"""
+
+    def test_quantity_zero_not_silently_converted(self):
+        """Test that Decimal("0") for quantity is not silently converted to Decimal("1")"""
+        from src.extractor.invoice_extractor import ExtractionMetadata, InvoiceExtractor
+
+        extractor = InvoiceExtractor()
+        errors: list[str] = []
+        warnings: list[str] = []
+
+        # Create test data with quantity = Decimal("0")
+        data = {
+            "invoice_number": "TEST-001",
+            "invoice_date": date(2024, 1, 1),
+            "seller_name": "Test Seller",
+            "buyer_name": "Test Buyer",
+            "currency": "EUR",
+            "net_total": Decimal("0"),
+            "tax_rate": Decimal("19"),
+            "tax_amount": Decimal("0"),
+            "gross_total": Decimal("0"),
+            "line_items": [
+                {
+                    "position": 1,
+                    "description": "Test Item",
+                    "quantity": Decimal("0"),  # This should NOT be converted to 1
+                    "unit_price": Decimal("10.00"),
+                    "line_total": Decimal("0.00"),
+                }
+            ],
+        }
+
+        metadata = ExtractionMetadata(
+            source_file="test.pdf",
+            page_count=1,
+            text_length=100,
+            tables_found=0,
+            fields_extracted=["invoice_number"],
+            fields_missing=[],
+        )
+
+        # Build invoice - should fail validation for quantity=0
+        invoice = extractor._build_invoice(data, metadata, errors, warnings)
+
+        # Verify that a warning was added about quantity being 0
+        quantity_warnings = [w for w in warnings if "quantity is 0" in w]
+        assert len(quantity_warnings) > 0, "Should have warning about quantity being 0"
+
+        # Verify that the line item was not created (validation should fail)
+        # The invoice might still be created, but the line item with quantity=0 should fail
+        if invoice:
+            # If invoice was created, check that the problematic line item was not added
+            # (it should fail validation and be caught in the exception handler)
+            line_items_with_zero_qty = [
+                item for item in invoice.line_items if item.quantity == Decimal("0")
+            ]
+            assert (
+                len(line_items_with_zero_qty) == 0
+            ), "Line item with quantity=0 should not be created (validation should fail)"
+
+    def test_quantity_none_defaults_to_one(self):
+        """Test that None quantity defaults to Decimal("1") with warning"""
+        from src.extractor.invoice_extractor import ExtractionMetadata, InvoiceExtractor
+
+        extractor = InvoiceExtractor()
+        errors: list[str] = []
+        warnings: list[str] = []
+
+        data = {
+            "invoice_number": "TEST-002",
+            "invoice_date": date(2024, 1, 1),
+            "seller_name": "Test Seller",
+            "buyer_name": "Test Buyer",
+            "currency": "EUR",
+            "net_total": Decimal("10.00"),
+            "tax_rate": Decimal("19"),
+            "tax_amount": Decimal("1.90"),
+            "gross_total": Decimal("11.90"),
+            "line_items": [
+                {
+                    "position": 1,
+                    "description": "Test Item",
+                    "quantity": None,  # Should default to 1
+                    "unit_price": Decimal("10.00"),
+                    "line_total": Decimal("10.00"),
+                }
+            ],
+        }
+
+        metadata = ExtractionMetadata(
+            source_file="test.pdf",
+            page_count=1,
+            text_length=100,
+            tables_found=0,
+            fields_extracted=["invoice_number"],
+            fields_missing=[],
+        )
+
+        invoice = extractor._build_invoice(data, metadata, errors, warnings)
+
+        # Verify warning about missing quantity
+        missing_qty_warnings = [w for w in warnings if "quantity missing" in w]
+        assert len(missing_qty_warnings) > 0, "Should have warning about missing quantity"
+
+        # Verify invoice was created with default quantity
+        assert invoice is not None
+        assert len(invoice.line_items) == 1
+        assert invoice.line_items[0].quantity == Decimal("1")
+
+    def test_unit_price_zero_preserved(self):
+        """Test that Decimal("0") for unit_price is preserved (not converted)"""
+        from src.extractor.invoice_extractor import ExtractionMetadata, InvoiceExtractor
+
+        extractor = InvoiceExtractor()
+        errors: list[str] = []
+        warnings: list[str] = []
+
+        data = {
+            "invoice_number": "TEST-003",
+            "invoice_date": date(2024, 1, 1),
+            "seller_name": "Test Seller",
+            "buyer_name": "Test Buyer",
+            "currency": "EUR",
+            "net_total": Decimal("0"),
+            "tax_rate": Decimal("19"),
+            "tax_amount": Decimal("0"),
+            "gross_total": Decimal("0"),
+            "line_items": [
+                {
+                    "position": 1,
+                    "description": "Free Item",
+                    "quantity": Decimal("1"),
+                    "unit_price": Decimal("0"),  # Should be preserved
+                    "line_total": Decimal("0"),
+                }
+            ],
+        }
+
+        metadata = ExtractionMetadata(
+            source_file="test.pdf",
+            page_count=1,
+            text_length=100,
+            tables_found=0,
+            fields_extracted=["invoice_number"],
+            fields_missing=[],
+        )
+
+        invoice = extractor._build_invoice(data, metadata, errors, warnings)
+
+        # Verify invoice was created
+        assert invoice is not None
+        assert len(invoice.line_items) == 1
+        # Verify zero unit_price is preserved
+        assert invoice.line_items[0].unit_price == Decimal("0")
