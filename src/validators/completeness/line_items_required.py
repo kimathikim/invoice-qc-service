@@ -1,7 +1,12 @@
 """Line items required validation rule"""
 
 from src.schemas.invoice import Invoice
-from src.validators.base import ValidationCategory, ValidationResult, ValidationRule, ValidationSeverity
+from src.validators.base import (
+    ValidationCategory,
+    ValidationResult,
+    ValidationRule,
+    ValidationSeverity,
+)
 
 
 class LineItemsRequired(ValidationRule):
@@ -25,4 +30,3 @@ class LineItemsRequired(ValidationRule):
                 actual="0 line items",
             )
         return self._pass(f"Invoice has {len(invoice.line_items)} line item(s)")
-

@@ -3,7 +3,12 @@
 from decimal import Decimal
 
 from src.schemas.invoice import Invoice
-from src.validators.base import ValidationCategory, ValidationResult, ValidationRule, ValidationSeverity
+from src.validators.base import (
+    ValidationCategory,
+    ValidationResult,
+    ValidationRule,
+    ValidationSeverity,
+)
 
 
 class TaxCalculationCorrect(ValidationRule):
@@ -34,4 +39,3 @@ class TaxCalculationCorrect(ValidationRule):
                 actual=f"{actual_gross:.2f} (diff: {difference:.2f})",
             )
         return self._pass("Tax calculation is correct")
-

@@ -3,7 +3,12 @@
 from decimal import Decimal
 
 from src.schemas.invoice import Invoice
-from src.validators.base import ValidationCategory, ValidationResult, ValidationRule, ValidationSeverity
+from src.validators.base import (
+    ValidationCategory,
+    ValidationResult,
+    ValidationRule,
+    ValidationSeverity,
+)
 
 
 class LineItemQuantityTimesUnitPriceEqualsTotal(ValidationRule):
@@ -39,4 +44,3 @@ class LineItemQuantityTimesUnitPriceEqualsTotal(ValidationRule):
                 field="line_items",
             )
         return self._pass("All line item calculations are correct")
-

@@ -3,7 +3,12 @@
 from decimal import Decimal
 
 from src.schemas.invoice import Invoice
-from src.validators.base import ValidationCategory, ValidationResult, ValidationRule, ValidationSeverity
+from src.validators.base import (
+    ValidationCategory,
+    ValidationResult,
+    ValidationRule,
+    ValidationSeverity,
+)
 
 
 class SuspiciouslyLowTotal(ValidationRule):
@@ -28,4 +33,3 @@ class SuspiciouslyLowTotal(ValidationRule):
                 actual=f"{invoice.gross_total:.2f}",
             )
         return self._pass("Invoice total is reasonable")
-

@@ -1,7 +1,12 @@
 """Duplicate invoice check validation rule"""
 
 from src.schemas.invoice import Invoice
-from src.validators.base import ValidationCategory, ValidationResult, ValidationRule, ValidationSeverity
+from src.validators.base import (
+    ValidationCategory,
+    ValidationResult,
+    ValidationRule,
+    ValidationSeverity,
+)
 
 
 class DuplicateInvoiceCheck(ValidationRule):
@@ -35,7 +40,6 @@ class DuplicateInvoiceCheck(ValidationRule):
                     f"Duplicate invoice found: {invoice.invoice_number} from {invoice.seller.name} on {invoice.invoice_date}",
                     field="invoice_number",
                     expected="Unique combination",
-                    actual=f"Duplicate of existing invoice",
+                    actual="Duplicate of existing invoice",
                 )
         return self._pass("No duplicate found")
-

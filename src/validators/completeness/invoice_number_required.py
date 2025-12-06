@@ -1,7 +1,12 @@
 """Invoice number required validation rule"""
 
 from src.schemas.invoice import Invoice
-from src.validators.base import ValidationCategory, ValidationResult, ValidationRule, ValidationSeverity
+from src.validators.base import (
+    ValidationCategory,
+    ValidationResult,
+    ValidationRule,
+    ValidationSeverity,
+)
 
 
 class InvoiceNumberRequired(ValidationRule):
@@ -25,4 +30,3 @@ class InvoiceNumberRequired(ValidationRule):
                 actual=repr(invoice.invoice_number),
             )
         return self._pass("Invoice number is present")
-

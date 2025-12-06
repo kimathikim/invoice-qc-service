@@ -3,7 +3,12 @@
 from decimal import Decimal
 
 from src.schemas.invoice import Invoice
-from src.validators.base import ValidationCategory, ValidationResult, ValidationRule, ValidationSeverity
+from src.validators.base import (
+    ValidationCategory,
+    ValidationResult,
+    ValidationRule,
+    ValidationSeverity,
+)
 
 
 class LineItemTotalsMatchNetTotal(ValidationRule):
@@ -38,4 +43,3 @@ class LineItemTotalsMatchNetTotal(ValidationRule):
                 actual=f"Sum = {line_items_sum:.2f} (diff: {difference:.2f})",
             )
         return self._pass(f"Line items sum matches net total (diff: {difference:.2f})")
-

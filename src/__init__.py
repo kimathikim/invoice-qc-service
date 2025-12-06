@@ -7,4 +7,3 @@ and validating them against configurable business rules.
 
 __version__ = "0.1.0"
 __author__ = "Brian Kimathi"
-

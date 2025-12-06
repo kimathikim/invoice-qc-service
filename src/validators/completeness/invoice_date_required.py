@@ -1,7 +1,12 @@
 """Invoice date required validation rule"""
 
 from src.schemas.invoice import Invoice
-from src.validators.base import ValidationCategory, ValidationResult, ValidationRule, ValidationSeverity
+from src.validators.base import (
+    ValidationCategory,
+    ValidationResult,
+    ValidationRule,
+    ValidationSeverity,
+)
 
 
 class InvoiceDateRequired(ValidationRule):
@@ -25,4 +30,3 @@ class InvoiceDateRequired(ValidationRule):
                 actual="None",
             )
         return self._pass("Invoice date is present")
-

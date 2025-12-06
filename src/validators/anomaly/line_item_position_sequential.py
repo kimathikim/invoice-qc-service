@@ -1,7 +1,12 @@
 """Line item position sequential validation rule"""
 
 from src.schemas.invoice import Invoice
-from src.validators.base import ValidationCategory, ValidationResult, ValidationRule, ValidationSeverity
+from src.validators.base import (
+    ValidationCategory,
+    ValidationResult,
+    ValidationRule,
+    ValidationSeverity,
+)
 
 
 class LineItemPositionSequential(ValidationRule):
@@ -31,4 +36,3 @@ class LineItemPositionSequential(ValidationRule):
                 actual=str(positions),
             )
         return self._pass("Line item positions are sequential")
-

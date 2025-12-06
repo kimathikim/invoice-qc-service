@@ -3,7 +3,12 @@
 import re
 
 from src.schemas.invoice import Invoice
-from src.validators.base import ValidationCategory, ValidationResult, ValidationRule, ValidationSeverity
+from src.validators.base import (
+    ValidationCategory,
+    ValidationResult,
+    ValidationRule,
+    ValidationSeverity,
+)
 
 
 class InvoiceNumberFormat(ValidationRule):
@@ -47,4 +52,3 @@ class InvoiceNumberFormat(ValidationRule):
                 actual=repr(number),
             )
         return self._pass("Invoice number format is valid")
-

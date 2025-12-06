@@ -3,7 +3,12 @@
 from decimal import Decimal
 
 from src.schemas.invoice import Invoice
-from src.validators.base import ValidationCategory, ValidationResult, ValidationRule, ValidationSeverity
+from src.validators.base import (
+    ValidationCategory,
+    ValidationResult,
+    ValidationRule,
+    ValidationSeverity,
+)
 
 
 class TaxRateReasonable(ValidationRule):
@@ -36,4 +41,3 @@ class TaxRateReasonable(ValidationRule):
                 actual=f"{calculated_rate:.2f}% (diff: {difference:.2f}pp)",
             )
         return self._pass(f"Tax rate is consistent ({stated_rate:.2f}%)")
-

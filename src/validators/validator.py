@@ -97,7 +97,6 @@ class InvoiceValidator:
                 results.append(result)
             except Exception as e:
                 # If a rule fails to execute, record it as an error
-                from src.validators.base import ValidationCategory
 
                 results.append(
                     ValidationResult(
@@ -120,9 +119,7 @@ class InvoiceValidator:
         """
         results = self.validate(invoice)
         errors = [r for r in results if not r.passed and r.severity == ValidationSeverity.ERROR]
-        warnings = [
-            r for r in results if not r.passed and r.severity == ValidationSeverity.WARNING
-        ]
+        warnings = [r for r in results if not r.passed and r.severity == ValidationSeverity.WARNING]
 
         is_valid = len(errors) == 0
         return is_valid, errors, warnings
@@ -139,4 +136,3 @@ class InvoiceValidator:
             }
             for rule in self.rules
         ]
-

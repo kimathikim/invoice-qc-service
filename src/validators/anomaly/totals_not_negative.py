@@ -1,7 +1,12 @@
 """Totals not negative validation rule"""
 
 from src.schemas.invoice import Invoice
-from src.validators.base import ValidationCategory, ValidationResult, ValidationRule, ValidationSeverity
+from src.validators.base import (
+    ValidationCategory,
+    ValidationResult,
+    ValidationRule,
+    ValidationSeverity,
+)
 
 
 class TotalsNotNegative(ValidationRule):
@@ -33,4 +38,3 @@ class TotalsNotNegative(ValidationRule):
                 actual=", ".join(negatives),
             )
         return self._pass("All totals are non-negative")
-

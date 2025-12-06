@@ -1,7 +1,12 @@
 """Due date after invoice date validation rule"""
 
 from src.schemas.invoice import Invoice
-from src.validators.base import ValidationCategory, ValidationResult, ValidationRule, ValidationSeverity
+from src.validators.base import (
+    ValidationCategory,
+    ValidationResult,
+    ValidationRule,
+    ValidationSeverity,
+)
 
 
 class DueDateAfterInvoiceDate(ValidationRule):
@@ -28,4 +33,3 @@ class DueDateAfterInvoiceDate(ValidationRule):
                 actual=str(invoice.due_date),
             )
         return self._pass("Due date is valid")
-

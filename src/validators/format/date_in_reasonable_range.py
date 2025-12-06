@@ -3,7 +3,12 @@
 from datetime import date
 
 from src.schemas.invoice import Invoice
-from src.validators.base import ValidationCategory, ValidationResult, ValidationRule, ValidationSeverity
+from src.validators.base import (
+    ValidationCategory,
+    ValidationResult,
+    ValidationRule,
+    ValidationSeverity,
+)
 
 
 class DateInReasonableRange(ValidationRule):
@@ -43,4 +48,3 @@ class DateInReasonableRange(ValidationRule):
                 actual=str(invoice.invoice_date),
             )
         return self._pass("Invoice date is within reasonable range")
-

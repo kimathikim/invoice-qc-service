@@ -5,4 +5,3 @@ from src.validators.duplicate.duplicate_invoice_check import DuplicateInvoiceChe
 __all__ = [
     "DuplicateInvoiceCheck",
 ]
-

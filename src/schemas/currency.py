@@ -11,4 +11,3 @@ class Currency(str, Enum):
     GBP = "GBP"
     CHF = "CHF"
     INR = "INR"
-

@@ -2,7 +2,12 @@
 
 from src.schemas.currency import Currency
 from src.schemas.invoice import Invoice
-from src.validators.base import ValidationCategory, ValidationResult, ValidationRule, ValidationSeverity
+from src.validators.base import (
+    ValidationCategory,
+    ValidationResult,
+    ValidationRule,
+    ValidationSeverity,
+)
 
 
 class CurrencyValid(ValidationRule):
@@ -26,4 +31,3 @@ class CurrencyValid(ValidationRule):
                 actual=str(invoice.currency),
             )
         return self._pass(f"Currency {invoice.currency.value} is valid")
-

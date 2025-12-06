@@ -1,7 +1,12 @@
 """Buyer name required validation rule"""
 
 from src.schemas.invoice import Invoice
-from src.validators.base import ValidationCategory, ValidationResult, ValidationRule, ValidationSeverity
+from src.validators.base import (
+    ValidationCategory,
+    ValidationResult,
+    ValidationRule,
+    ValidationSeverity,
+)
 
 
 class BuyerNameRequired(ValidationRule):
@@ -25,4 +30,3 @@ class BuyerNameRequired(ValidationRule):
                 actual=repr(invoice.buyer.name if invoice.buyer else None),
             )
         return self._pass("Buyer name is present")
-

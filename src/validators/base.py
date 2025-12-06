@@ -3,7 +3,6 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from enum import Enum
-from typing import Optional
 
 from src.schemas.invoice import Invoice
 
@@ -36,9 +35,9 @@ class ValidationResult:
     severity: ValidationSeverity
     passed: bool
     message: str
-    field: Optional[str] = None
-    expected: Optional[str] = None
-    actual: Optional[str] = None
+    field: str | None = None
+    expected: str | None = None
+    actual: str | None = None
 
 
 class ValidationRule(ABC):
@@ -76,9 +75,9 @@ class ValidationRule(ABC):
     def _fail(
         self,
         message: str,
-        field: Optional[str] = None,
-        expected: Optional[str] = None,
-        actual: Optional[str] = None,
+        field: str | None = None,
+        expected: str | None = None,
+        actual: str | None = None,
     ) -> ValidationResult:
         return ValidationResult(
             rule_id=self.rule_id,
@@ -91,4 +90,3 @@ class ValidationRule(ABC):
             expected=expected,
             actual=actual,
         )
-

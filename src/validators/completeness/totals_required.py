@@ -1,7 +1,12 @@
 """Totals required validation rule"""
 
 from src.schemas.invoice import Invoice
-from src.validators.base import ValidationCategory, ValidationResult, ValidationRule, ValidationSeverity
+from src.validators.base import (
+    ValidationCategory,
+    ValidationResult,
+    ValidationRule,
+    ValidationSeverity,
+)
 
 
 class TotalsRequired(ValidationRule):
@@ -33,4 +38,3 @@ class TotalsRequired(ValidationRule):
                 actual="None",
             )
         return self._pass("All totals are present")
-
