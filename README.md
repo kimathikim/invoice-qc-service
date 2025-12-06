@@ -85,7 +85,7 @@ Each party (seller and buyer) contains:
 | `due_days` | int | Days until payment due | Standard payment terms (Net 30, Net 60, etc.). |
 | `due_date` | date | Explicit due date | Sometimes specified instead of days. |
 
-#### 2.1.6 Line Items (10 fields per item)
+#### 2.1.6 Line Items (8 fields per item)
 
 | Field | Type | Required | Description | Rationale |
 |-------|------|----------|-------------|-----------|
@@ -95,9 +95,7 @@ Each party (seller and buyer) contains:
 | `internal_material_number` | string | ❌ | Buyer's internal code | Integration with buyer's inventory/ERP system. |
 | `cost_center` | string | ❌ | Cost center code | For internal accounting allocation. |
 | `quantity` | decimal | ✅ | Quantity ordered | Core calculation component. |
-| `unit` | string | ✅ | Unit of measure (VE, Stück, kg) | Context for quantity interpretation. |
 | `unit_price` | decimal | ✅ | Price per unit | Core calculation component. |
-| `unit_conversion` | string | ❌ | Conversion info (e.g., "1 VE=20 Stück") | Understanding what "VE" means in pieces. |
 | `line_total` | decimal | ✅ | Total for this line | quantity × unit_price; for verification. |
 
 **Why include line items?**
@@ -214,25 +212,37 @@ pip install -r requirements.txt
 
 #### CLI Tool
 ```bash
-# Extract and validate a single invoice
-invoice-qc extract path/to/invoice.pdf
+# Extract data from a single invoice PDF
+python -m src.extractor.cli extract path/to/invoice.pdf -o output.json
 
-# Batch process multiple invoices
-invoice-qc batch path/to/invoices/ --output results.json
+# Batch process all PDFs in a folder
+python -m src.extractor.cli batch path/to/invoices/ -o results.json
 
-# Validate an already extracted invoice
-invoice-qc validate path/to/extracted_data.json
+# Get information about a PDF without extraction
+python -m src.extractor.cli info path/to/invoice.pdf -v
 ```
 
-#### HTTP API
-```bash
-# Start the API server
-uvicorn src.api.main:app --reload
+#### Python API
+```python
+from src.extractor import InvoiceExtractor, BatchProcessor
+from src.validators import InvoiceValidator
 
-# API endpoints:
-# POST /api/v1/extract     - Extract invoice from PDF
-# POST /api/v1/validate    - Validate extracted data
-# GET  /api/v1/rules       - List all validation rules
+# Extract from a single PDF
+extractor = InvoiceExtractor()
+result = extractor.extract("invoice.pdf")
+
+if result.is_valid:
+    invoice = result.invoice
+    print(f"Invoice {invoice.invoice_number}: €{invoice.gross_total}")
+
+# Batch process a folder
+processor = BatchProcessor()
+batch_result = processor.process_folder("./invoices/")
+processor.save_results(batch_result, "output.json")
+
+# Validate an extracted invoice
+validator = InvoiceValidator()
+is_valid, errors, warnings = validator.validate_all(invoice)
 ```
 
 ---
@@ -243,30 +253,130 @@ uvicorn src.api.main:app --reload
 invoice-qc-service/
 ├── src/
 │   ├── __init__.py
-│   ├── schemas/           # Pydantic models
+│   ├── schemas/               # Pydantic models (Part A)
 │   │   ├── __init__.py
-│   │   └── invoice.py     # Invoice schema definition
-│   ├── validators/        # Validation rules
+│   │   ├── invoice.py         # Main invoice schema
+│   │   ├── address.py         # Address schema
+│   │   ├── party.py           # Party (seller/buyer) schema
+│   │   ├── line_item.py       # Line item schema
+│   │   ├── currency.py        # Currency enum
+│   │   ├── payment.py         # Payment terms schema
+│   │   ├── delivery.py        # Delivery info schema
+│   │   ├── contact.py         # Contact person schema
+│   │   └── result.py          # Extraction result schema
+│   │
+│   ├── validators/            # Validation rules (Part A)
 │   │   ├── __init__.py
-│   │   └── rules.py       # QC validation rules
-│   ├── extractors/        # PDF extraction logic
-│   │   ├── __init__.py
-│   │   └── pdf_extractor.py
-│   ├── api/               # FastAPI application
-│   │   ├── __init__.py
-│   │   └── main.py
-│   └── cli.py             # Typer CLI application
+│   │   ├── base.py            # Base validation classes
+│   │   ├── validator.py       # Main validator orchestrator
+│   │   ├── completeness/      # COMP-* rules
+│   │   ├── format/            # FMT-* rules
+│   │   ├── business/          # BIZ-* rules
+│   │   ├── anomaly/           # ANOM-* rules
+│   │   └── duplicate/         # DUP-* rules
+│   │
+│   └── extractor/             # PDF extraction (Part B)
+│       ├── __init__.py
+│       ├── patterns.py        # Regex patterns and label configs
+│       ├── text_extractor.py  # PDF text extraction (pdfplumber)
+│       ├── field_extractor.py # Field extraction functions
+│       ├── line_item_extractor.py # Line item table parsing
+│       ├── invoice_extractor.py   # Main extraction orchestrator
+│       ├── batch_processor.py # Batch folder processing
+│       └── cli.py             # Typer CLI application
+│
 ├── tests/
 │   ├── __init__.py
-│   ├── test_schema.py
-│   ├── test_validators.py
-│   └── test_extractor.py
-├── data/
-│   └── sample_invoices/   # Sample PDF files
-├── docs/                  # Additional documentation
+│   ├── test_schemas.py        # Schema tests
+│   ├── test_validators.py     # Validator tests
+│   └── test_extractor.py      # Extractor tests
+│
+├── samples/                   # Sample PDF invoices for testing
 ├── requirements.txt
 ├── pyproject.toml
 └── README.md
+```
+
+---
+
+## Part B: Extraction Module
+
+The extraction module (`src/extractor/`) implements PDF invoice extraction with:
+
+### Extraction Pipeline
+
+1. **PDF Text Extraction** (`text_extractor.py`)
+   - Uses `pdfplumber` for reliable text extraction
+   - Preserves layout for better field identification
+   - Extracts tables for line item parsing
+
+2. **Field Extraction** (`field_extractor.py`)
+   - Label-based search for invoice fields
+   - Regex patterns for dates, amounts, identifiers
+   - Handles German number format (comma as decimal separator)
+   - Supports multiple date formats
+
+3. **Line Item Extraction** (`line_item_extractor.py`)
+   - Multi-line German B2B format parsing (main line + sub-lines)
+   - Extracts quantity, unit price, and line total from split layouts
+   - Table-based extraction for structured PDFs
+   - Text-based fallback for unstructured content
+
+4. **Invoice Assembly** (`invoice_extractor.py`)
+   - Combines extracted fields into Invoice schema
+   - Calculates confidence score based on fields found
+   - Reports missing/extracted fields
+
+### Supported Patterns
+
+| Field Type | Supported Formats |
+|------------|-------------------|
+| **Dates** | DD.MM.YYYY, DD/MM/YYYY, YYYY-MM-DD, "15. März 2024", "vom 22.05.2024" |
+| **Amounts** | 1.234,56 (German), 1,234.56 (US), €1234.56, 16,0000 (4 decimal places) |
+| **Invoice No** | INV-12345, RE-2024-001, R123456789, AUFNR34343 |
+| **VAT ID** | DE123456789, ATU12345678, CHE-123.456.789 |
+| **IBAN** | DE89370400440532013000 |
+| **Line Items** | German B2B format with "X VE" quantity and "X,XXXX pro 1 VE" unit price |
+
+### Output Format
+
+```json
+[
+  {
+    "invoice_number": "UFNR234953",
+    "invoice_date": "2022-05-02",
+    "seller_name": "JKL Corporation",
+    "buyer_name": "Softwareunternehmen",
+    "currency": "EUR",
+    "net_total": 216.0,
+    "tax_rate": 19.0,
+    "tax_amount": 41.04,
+    "gross_total": 257.04,
+    "line_items": [
+      {
+        "position": 1,
+        "description": "LED-Monitore 12'",
+        "quantity": 4,
+        "unit_price": 16.0,
+        "line_total": 64.0
+      },
+      {
+        "position": 2,
+        "description": "USB-Maus",
+        "quantity": 2,
+        "unit_price": 16.0,
+        "line_total": 32.0
+      },
+      {
+        "position": 3,
+        "description": "mechanische Tastatur",
+        "quantity": 5,
+        "unit_price": 24.0,
+        "line_total": 120.0
+      }
+    ]
+  }
+]
 ```
 
 ---

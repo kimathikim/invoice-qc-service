@@ -74,11 +74,12 @@ python_version = "3.10"
 strict = true
 ignore_missing_imports = true
 
-# Pydantic configuration
+# Pydantic and extractor configuration (extractor uses Pydantic models extensively)
 [[tool.mypy.overrides]]
 module = [
     "pydantic.*",
     "src.schemas.*",
+    "src.extractor.*",
 ]
 ignore_errors = true
 

@@ -39,12 +39,12 @@ def test_line_item_creation():
         position=1,
         description="Test Item",
         quantity=Decimal("10.00"),
-        unit="kg",
         unit_price=Decimal("5.00"),
         line_total=Decimal("50.00"),
     )
     assert item.position == 1
     assert item.quantity == Decimal("10.00")
+    assert item.unit_price == Decimal("5.00")
     assert item.line_total == Decimal("50.00")
 
 

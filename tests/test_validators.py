@@ -25,7 +25,6 @@ def sample_invoice():
         position=1,
         description="Test Item",
         quantity=Decimal("10.00"),
-        unit="kg",
         unit_price=Decimal("5.00"),
         line_total=Decimal("50.00"),
     )

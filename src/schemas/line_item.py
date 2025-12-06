@@ -17,9 +17,7 @@ class LineItem(BaseModel):
     )
     cost_center: str | None = Field(None, description="Cost center code for accounting")
     quantity: Decimal = Field(..., gt=0, description="Quantity ordered")
-    unit: str = Field(..., description="Unit of measure (e.g.'kg')")
     unit_price: Decimal = Field(..., ge=0, description="Price per unit")
-    unit_conversion: str | None = Field(None, description="Unit conversion info")
     line_total: Decimal = Field(..., ge=0, description="Total for this line item")
 
     @field_validator("quantity", "unit_price", "line_total", mode="before")
