@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from src.schemas.address import Address
 from src.schemas.invoice import Invoice
 from src.validators.base import ValidationCategory, ValidationResult, ValidationSeverity
 from src.validators.validator import InvoiceValidator
@@ -384,11 +385,58 @@ class InvoiceQCValidator:
 
         return BatchQCResult(results=results, summary=summary)
 
+    def _normalize_invoice_dict(self, inv_dict: dict[str, Any]) -> dict[str, Any]:
+        """
+        Normalize invoice dictionary to match Invoice schema.
+
+        Handles flattened format from batch processor (seller_name, buyer_name)
+        and converts to nested format (seller: {name: ...}, buyer: {name: ...}).
+        """
+        normalized = inv_dict.copy()
+
+        # Remove metadata fields that start with _
+        normalized = {k: v for k, v in normalized.items() if not k.startswith("_")}
+
+        # Convert flattened seller_name/buyer_name to nested seller/buyer objects
+        if "seller_name" in normalized and "seller" not in normalized:
+            seller_name = normalized.pop("seller_name")
+            if seller_name:
+                address_dict = Address().model_dump()  # type: ignore[call-arg]
+                normalized["seller"] = {"name": seller_name, "address": address_dict}
+
+        if "buyer_name" in normalized and "buyer" not in normalized:
+            buyer_name = normalized.pop("buyer_name")
+            if buyer_name:
+                address_dict = Address().model_dump()  # type: ignore[call-arg]
+                normalized["buyer"] = {"name": buyer_name, "address": address_dict}
+
+        # Ensure seller and buyer exist (required fields)
+        if "seller" not in normalized:
+            address_dict = Address().model_dump()  # type: ignore[call-arg]
+            normalized["seller"] = {"name": "", "address": address_dict}
+
+        if "buyer" not in normalized:
+            address_dict = Address().model_dump()  # type: ignore[call-arg]
+            normalized["buyer"] = {"name": "", "address": address_dict}
+
+        # Convert line_items quantities/prices from strings to numbers if needed
+        if "line_items" in normalized:
+            for item in normalized["line_items"]:
+                for field in ["quantity", "unit_price", "line_total"]:
+                    if field in item and isinstance(item[field], str):
+                        try:
+                            item[field] = float(item[field])
+                        except (ValueError, TypeError):
+                            pass
+
+        return normalized
+
     def validate_from_dicts(self, invoice_dicts: list[dict[str, Any]]) -> BatchQCResult:
         """
         Validate invoices from dictionary representations.
 
         Convenience method for validating JSON-parsed invoice data.
+        Handles both full Invoice schema format and flattened format from batch processor.
 
         Args:
             invoice_dicts: List of invoice data as dictionaries
@@ -404,12 +452,17 @@ class InvoiceQCValidator:
 
         for i, inv_dict in enumerate(invoice_dicts):
             try:
-                invoice = Invoice.model_validate(inv_dict)
+                # Normalize the dictionary to match Invoice schema
+                normalized_dict = self._normalize_invoice_dict(inv_dict)
+                invoice = Invoice.model_validate(normalized_dict)
                 invoices.append(invoice)
             except Exception as e:
                 # Create a QC result for parse failures
                 invoice_id = (
-                    inv_dict.get("invoice_number") or inv_dict.get("source_file") or f"invoice_{i}"
+                    inv_dict.get("invoice_number")
+                    or inv_dict.get("_source_file")
+                    or inv_dict.get("source_file")
+                    or f"invoice_{i}"
                 )
                 parse_errors.append(
                     InvoiceQCResult(
