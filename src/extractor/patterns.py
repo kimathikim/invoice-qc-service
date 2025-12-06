@@ -174,8 +174,8 @@ BUYER_LABELS = [
     "Käufer",
     "An",
     "Rechnungsempfänger",
-    "Kundenanschrift", 
-    "Bitte liefern Sie an", 
+    "Kundenanschrift",
+    "Bitte liefern Sie an",
 ]
 
 NET_TOTAL_LABELS = [
@@ -191,8 +191,8 @@ NET_TOTAL_LABELS = [
     "Total excl",
     "Total (excl",
     "Warenwert",
-    "Gesamtwert", 
-    "Bestellwert", 
+    "Gesamtwert",
+    "Bestellwert",
 ]
 
 TAX_AMOUNT_LABELS = [
@@ -223,7 +223,7 @@ GROSS_TOTAL_LABELS = [
     "Total (incl",
     "Summe",
     "Gesamt",
-    "Gesamtwert inkl", 
+    "Gesamtwert inkl",
     "inkl. MwSt",
 ]
 

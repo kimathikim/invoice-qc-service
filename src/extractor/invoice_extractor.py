@@ -361,16 +361,16 @@ class InvoiceExtractor:
                         warnings.append(f"Line item {idx}: quantity missing, defaulting to 1")
                     elif quantity == Decimal("0"):
                         warnings.append(f"Line item {idx}: quantity is 0, validation will fail")
-                    
+
                     # Handle unit_price and line_total: check for None explicitly
                     unit_price = item_data.get("unit_price")
                     if unit_price is None:
                         unit_price = Decimal("0")
-                    
+
                     line_total = item_data.get("line_total")
                     if line_total is None:
                         line_total = Decimal("0")
-                    
+
                     line_item = LineItem(
                         position=item_data.get("position") or idx,
                         description=item_data.get("description", ""),
