@@ -81,16 +81,16 @@ def cmd_extract(args: argparse.Namespace) -> int:
 
     # Show extraction errors from both failed files and files with extraction errors
     all_errors: dict[str, list[str]] = {}
-    
+
     # Add errors from failed extractions
     all_errors.update(result.errors)
-    
+
     # Also check for extraction errors in results (files that created invoice but have errors)
     for res in result.results:
         if not res.get("_is_valid", True) and res.get("_errors"):
             source_file = res.get("_source_file", "unknown")
             all_errors[source_file] = res.get("_errors", [])
-    
+
     if all_errors:
         console.print("\n[yellow]Files with extraction errors:[/yellow]")
         for file_path, errors in all_errors.items():
@@ -209,7 +209,7 @@ def cmd_full_run(args: argparse.Namespace) -> int:
     # Use already extracted invoices from batch_result, but also collect extraction errors
     invoices = []
     extraction_errors: dict[str, list[str]] = {}
-    
+
     # Collect invoices and extraction errors from batch results
     for res in batch_result.results:
         if res.get("_is_valid") and res.get("invoice_number"):
@@ -283,7 +283,7 @@ def cmd_full_run(args: argparse.Namespace) -> int:
             console.print(f"  [red]{Path(file_path).name}[/red]")
             for error in errors[:2]:
                 console.print(f"    • {error}")
-    
+
     # Print top validation errors
     if summary.error_counts:
         console.print("\n[yellow]Top Validation Errors:[/yellow]")

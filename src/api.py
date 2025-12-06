@@ -27,8 +27,7 @@ from src.validators.qc_validator import InvoiceQCValidator
 
 # Configure logging
 logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger(__name__)
 
@@ -154,7 +153,7 @@ async def validate_json(request: InvoiceValidationRequest) -> ValidationResponse
     - Aggregated summary statistics
     """
     logger.info(f"Received request to validate {len(request.invoices)} invoice(s)")
-    
+
     if not request.invoices:
         logger.warning("No invoices provided in request")
         raise HTTPException(status_code=400, detail="No invoices provided")
@@ -162,7 +161,9 @@ async def validate_json(request: InvoiceValidationRequest) -> ValidationResponse
     # Run validation
     logger.info("Starting validation of invoice JSON objects")
     qc_result = qc_validator.validate_from_dicts(request.invoices)
-    logger.info(f"Validation complete: {qc_result.summary.valid_invoices} valid, {qc_result.summary.invalid_invoices} invalid")
+    logger.info(
+        f"Validation complete: {qc_result.summary.valid_invoices} valid, {qc_result.summary.invalid_invoices} invalid"
+    )
 
     # Build response
     summary_dict = qc_result.summary.to_dict()
@@ -177,10 +178,12 @@ async def validate_json(request: InvoiceValidationRequest) -> ValidationResponse
         )
         for r in qc_result.results
     ]
-    
+
     logger.info(f"Returning {len(results)} validation result(s)")
     for i, result in enumerate(results):
-        logger.info(f"  Result {i+1}: invoice_id={result.invoice_id}, is_valid={result.is_valid}, errors={len(result.errors)}")
+        logger.info(
+            f"  Result {i+1}: invoice_id={result.invoice_id}, is_valid={result.is_valid}, errors={len(result.errors)}"
+        )
 
     summary = ValidationSummaryResponse(
         total_invoices=summary_dict["total_invoices"],
@@ -218,7 +221,7 @@ async def extract_and_validate_pdfs(
     - Extracted invoice data
     """
     logger.info(f"Received request to extract and validate {len(files)} file(s)")
-    
+
     if not files:
         logger.warning("No files provided in request")
         raise HTTPException(status_code=400, detail="No files provided")
@@ -248,17 +251,21 @@ async def extract_and_validate_pdfs(
                 content = await upload_file.read()
                 tmp.write(content)
                 tmp_path = Path(tmp.name)
-            
+
             logger.info(f"Saved {upload_file.filename} to temp file: {tmp_path}")
 
             # Extract invoice data
             logger.info(f"Starting extraction for {upload_file.filename}")
             result = extractor.extract(tmp_path)
-            logger.info(f"Extraction result for {upload_file.filename}: is_valid={result.is_valid}, has_invoice={result.invoice is not None}, errors={len(result.errors) if result.errors else 0}")
+            logger.info(
+                f"Extraction result for {upload_file.filename}: is_valid={result.is_valid}, has_invoice={result.invoice is not None}, errors={len(result.errors) if result.errors else 0}"
+            )
 
             # Only consider extraction successful if invoice exists AND extraction is valid (no errors)
             if result.invoice and result.is_valid:
-                logger.info(f"Successfully extracted invoice from {upload_file.filename}: invoice_number={result.invoice.invoice_number}")
+                logger.info(
+                    f"Successfully extracted invoice from {upload_file.filename}: invoice_number={result.invoice.invoice_number}"
+                )
                 # Build extracted invoice dict
                 invoice_dict = {
                     "invoice_number": result.invoice.invoice_number,
@@ -279,12 +286,16 @@ async def extract_and_validate_pdfs(
                 extracted_invoices.append(invoice_dict)
                 invoices_for_validation.append(result.invoice)
                 successful += 1
-                logger.info(f"Added {upload_file.filename} to validation queue (successful extraction)")
+                logger.info(
+                    f"Added {upload_file.filename} to validation queue (successful extraction)"
+                )
             else:
                 # Extraction failed - either no invoice or extraction had errors
                 if result.invoice:
                     error_msg = result.errors or ["Extraction completed but has validation errors"]
-                    logger.warning(f"Extraction has errors for {upload_file.filename} (invoice created but invalid): {error_msg}")
+                    logger.warning(
+                        f"Extraction has errors for {upload_file.filename} (invoice created but invalid): {error_msg}"
+                    )
                 else:
                     error_msg = result.errors or ["Extraction failed - no invoice created"]
                     logger.warning(f"Extraction failed for {upload_file.filename}: {error_msg}")
@@ -316,7 +327,9 @@ async def extract_and_validate_pdfs(
             error_list = errors if isinstance(errors, list) else [str(errors)]
             logger.info(f"Marking {filename} as invalid due to extraction failure: {error_list}")
             # Create a validation result for failed extraction
-            failed_result = ValidationResultItem(
+            from src.validators.qc_validator import InvoiceQCResult
+
+            failed_result = InvoiceQCResult(
                 invoice_id=filename,
                 is_valid=False,
                 errors=[f"extraction_failed: {err}" for err in error_list],
@@ -329,7 +342,9 @@ async def extract_and_validate_pdfs(
             # Update error counts
             for err in error_list:
                 error_key = f"extraction_failed: {err}"
-                qc_result.summary.error_counts[error_key] = qc_result.summary.error_counts.get(error_key, 0) + 1
+                qc_result.summary.error_counts[error_key] = (
+                    qc_result.summary.error_counts.get(error_key, 0) + 1
+                )
 
     # Build validation response
     summary_dict = qc_result.summary.to_dict()
@@ -359,7 +374,9 @@ async def extract_and_validate_pdfs(
     formatted_extraction_errors = {}
     if extraction_errors:
         for filename, errors in extraction_errors.items():
-            formatted_extraction_errors[filename] = errors if isinstance(errors, list) else [str(errors)]
+            formatted_extraction_errors[filename] = (
+                errors if isinstance(errors, list) else [str(errors)]
+            )
         logger.info(f"Extraction errors in response: {formatted_extraction_errors}")
 
     response = ExtractAndValidateResponse(
@@ -372,8 +389,10 @@ async def extract_and_validate_pdfs(
         validation=validation_response,
         extracted_invoices=extracted_invoices,
     )
-    
-    logger.info(f"Returning response: {successful} successful extractions, {failed} failed, {len(validation_results)} validation results")
+
+    logger.info(
+        f"Returning response: {successful} successful extractions, {failed} failed, {len(validation_results)} validation results"
+    )
     logger.info(f"Extraction errors included: {bool(formatted_extraction_errors)}")
     return response
 

@@ -9,7 +9,35 @@ This service provides:
 - **Data Validation**: Comprehensive QC rules to ensure data quality
 - **CLI Tool**: Command-line interface for processing invoices
 - **HTTP API**: FastAPI-based REST API for integration
+- **Web Frontend**: React-based UI for invoice validation (optional bonus)
 - **Extensible Architecture**: Easy to add new extraction methods and validation rules
+
+### Completed Parts
+
+✅ **Part A**: Schema & Validation Design
+- Invoice schema with all required fields
+- 19 validation rules across 4 categories (Completeness, Format, Business, Anomaly/Duplicate)
+
+✅ **Part B**: Extraction Module
+- PDF text extraction using pdfplumber
+- Field extraction with regex patterns
+- Line item extraction from tables and text
+- Fast invoice detection to skip non-invoices
+
+✅ **Part C**: Validation Core
+- Per-invoice validation results
+- Aggregated summary statistics
+- Standardized error message format
+
+✅ **Part D**: CLI & API
+- CLI with extract, validate, and full-run commands
+- FastAPI REST API with /health, /validate-json, and /extract-and-validate-pdfs endpoints
+
+✅ **Part E**: Frontend (Bonus)
+- React + TypeScript web application
+- PDF upload and JSON paste support
+- Invoice validation results display
+- Filtering, search, and pagination
 
 ---
 
@@ -225,6 +253,71 @@ python -m src.extractor.cli full-run --pdf-dir pdfs --report validation_report.j
 python -m src.extractor.cli info path/to/invoice.pdf -v
 ```
 
+#### HTTP API
+
+Start the API server:
+```bash
+uvicorn src.api:app --reload --port 8000
+```
+
+Or with custom host/port:
+```bash
+uvicorn src.api:app --host 0.0.0.0 --port 8000
+```
+
+Example API calls:
+```bash
+# Health check
+curl http://localhost:8000/health
+
+# Validate JSON payload
+curl -X POST http://localhost:8000/validate-json \
+  -H "Content-Type: application/json" \
+  -d '{
+    "invoices": [
+      {
+        "invoice_number": "INV-001",
+        "invoice_date": "2024-01-15",
+        "seller_name": "Vendor Corp",
+        "buyer_name": "Buyer Inc",
+        "currency": "EUR",
+        "net_total": 1000.00,
+        "tax_amount": 190.00,
+        "gross_total": 1190.00
+      }
+    ]
+  }'
+
+# Extract and validate PDFs
+curl -X POST http://localhost:8000/extract-and-validate-pdfs \
+  -F "files=@invoice1.pdf" \
+  -F "files=@invoice2.pdf"
+```
+
+#### Frontend
+
+Install dependencies:
+```bash
+cd frontend
+npm install
+```
+
+Start development server:
+```bash
+npm run dev
+```
+
+The frontend will be available at `http://localhost:5173` (or the port shown in terminal).
+
+**How to use the frontend:**
+1. **Upload PDFs**: Click "Upload PDFs" and select one or more invoice PDF files
+2. **Paste JSON**: Paste extracted invoice JSON into the textarea and it will be validated
+3. **View Results**: See validation results in the table with status badges
+4. **Filter**: Use filter buttons to show All/Valid/Invalid invoices
+5. **Search**: Use the search box to filter by invoice ID, vendor name, or filename
+6. **Pagination**: Navigate through pages (6 invoices per page)
+7. **Expand Errors**: Click on an invoice row to see detailed error messages
+
 #### Python API
 ```python
 from src.extractor import InvoiceExtractor, BatchProcessor
@@ -250,7 +343,9 @@ is_valid, errors, warnings = validator.validate_all(invoice)
 
 ---
 
-## Project Structure
+## Architecture
+
+### Project Structure
 
 ```
 invoice-qc-service/
@@ -272,33 +367,156 @@ invoice-qc-service/
 │   │   ├── __init__.py
 │   │   ├── base.py            # Base validation classes
 │   │   ├── validator.py       # Main validator orchestrator
+│   │   ├── qc_validator.py    # QC validator for batch processing
 │   │   ├── completeness/      # COMP-* rules
 │   │   ├── format/            # FMT-* rules
 │   │   ├── business/          # BIZ-* rules
 │   │   ├── anomaly/           # ANOM-* rules
 │   │   └── duplicate/         # DUP-* rules
 │   │
-│   └── extractor/             # PDF extraction (Part B)
-│       ├── __init__.py
-│       ├── patterns.py        # Regex patterns and label configs
-│       ├── text_extractor.py  # PDF text extraction (pdfplumber)
-│       ├── field_extractor.py # Field extraction functions
-│       ├── line_item_extractor.py # Line item table parsing
-│       ├── invoice_extractor.py   # Main extraction orchestrator
-│       ├── batch_processor.py # Batch folder processing
-│       └── cli.py             # Typer CLI application
+│   ├── extractor/             # PDF extraction (Part B)
+│   │   ├── __init__.py
+│   │   ├── patterns.py        # Regex patterns and label configs
+│   │   ├── text_extractor.py  # PDF text extraction (pdfplumber)
+│   │   ├── field_extractor.py # Field extraction functions
+│   │   ├── line_item_extractor.py # Line item table parsing
+│   │   ├── invoice_extractor.py   # Main extraction orchestrator
+│   │   ├── invoice_detector.py    # Fast invoice detection
+│   │   ├── batch_processor.py # Batch folder processing
+│   │   └── cli.py             # CLI application
+│   │
+│   └── api.py                 # FastAPI HTTP API (Part D)
+│
+├── frontend/                  # React frontend (Part E - Bonus)
+│   ├── App.tsx
+│   ├── components/
+│   ├── services/
+│   └── package.json
 │
 ├── tests/
 │   ├── __init__.py
 │   ├── test_schemas.py        # Schema tests
 │   ├── test_validators.py     # Validator tests
-│   └── test_extractor.py      # Extractor tests
+│   ├── test_extractor.py      # Extractor tests
+│   └── test_qc_validator.py   # QC validator tests
 │
-├── samples/                   # Sample PDF invoices for testing
+├── ai-notes/                  # AI usage documentation
 ├── requirements.txt
 ├── pyproject.toml
+├── Dockerfile
+├── docker-compose.yml
 └── README.md
 ```
+
+### System Flow
+
+```
+┌─────────────┐
+│   PDFs      │
+│ (Invoice    │
+│  Documents) │
+└──────┬──────┘
+       │
+       ▼
+┌─────────────────────────────────────┐
+│   Extraction Module (Part B)        │
+│  ┌───────────────────────────────┐ │
+│  │ 1. Fast Invoice Detection      │ │
+│  │    (Skip non-invoices)         │ │
+│  └───────────────────────────────┘ │
+│  ┌───────────────────────────────┐ │
+│  │ 2. PDF Text Extraction        │ │
+│  │    (pdfplumber)                │ │
+│  └───────────────────────────────┘ │
+│  ┌───────────────────────────────┐ │
+│  │ 3. Field Extraction           │ │
+│  │    (Regex patterns, labels)    │ │
+│  └───────────────────────────────┘ │
+│  ┌───────────────────────────────┐ │
+│  │ 4. Line Item Extraction       │ │
+│  │    (Tables + text parsing)    │ │
+│  └───────────────────────────────┘ │
+│  ┌───────────────────────────────┐ │
+│  │ 5. Invoice Assembly           │ │
+│  │    (Pydantic schema)          │ │
+│  └───────────────────────────────┘ │
+└──────┬──────────────────────────────┘
+       │
+       ▼
+┌─────────────┐
+│    JSON     │
+│ (Structured │
+│  Invoice    │
+│   Data)     │
+└──────┬──────┘
+       │
+       ▼
+┌─────────────────────────────────────┐
+│   Validation Core (Part C)          │
+│  ┌───────────────────────────────┐ │
+│  │ Completeness Rules (6)        │ │
+│  │ Format Rules (3)              │ │
+│  │ Business Rules (5)             │ │
+│  │ Anomaly/Duplicate Rules (5)    │ │
+│  └───────────────────────────────┘ │
+└──────┬──────────────────────────────┘
+       │
+       ▼
+┌─────────────────────────────────────┐
+│      Validation Results             │
+│  ┌───────────────────────────────┐ │
+│  │ • Per-invoice results          │ │
+│  │ • Aggregated summary           │ │
+│  │ • Error counts                 │ │
+│  └───────────────────────────────┘ │
+└──────┬──────────────────────────────┘
+       │
+       ├──────────────────┬──────────────────┐
+       ▼                  ▼                  ▼
+┌─────────────┐   ┌─────────────┐   ┌─────────────┐
+│   Reports   │   │     API     │   │  Frontend   │
+│   (JSON)    │   │  (FastAPI)  │   │   (React)   │
+└─────────────┘   └─────────────┘   └─────────────┘
+```
+
+### Component Explanations
+
+#### Extraction Pipeline
+1. **Fast Invoice Detection**: Quick pre-check to identify non-invoices (keyword-based)
+2. **PDF Text Extraction**: Uses `pdfplumber` to extract text and tables while preserving layout
+3. **Field Extraction**: Label-based search with regex patterns for dates, amounts, identifiers
+4. **Line Item Extraction**: Parses tables and text for line items (quantity, price, totals)
+5. **Invoice Assembly**: Combines extracted data into Pydantic `Invoice` schema with validation
+
+#### Validation Core
+- **Rule Categories**: 19 rules across 4 categories (Completeness, Format, Business, Anomaly/Duplicate)
+- **Per-Invoice Results**: Each invoice gets `is_valid`, `errors`, and `warnings`
+- **Aggregated Summary**: Batch statistics with error counts and validity rate
+- **Standardized Errors**: Consistent error message format (`missing_field:`, `format_invalid:`, etc.)
+
+#### CLI
+- **Commands**: `extract`, `validate`, `full-run`, `info`
+- **Input**: PDF directories or JSON files
+- **Output**: JSON files with extraction/validation results
+- **Error Reporting**: Displays extraction errors and validation failures
+
+#### API
+- **Framework**: FastAPI with async support
+- **Endpoints**: 
+  - `GET /health` - Health check
+  - `POST /validate-json` - Validate invoice JSON
+  - `POST /extract-and-validate-pdfs` - Extract and validate PDFs
+- **Response Format**: JSON with validation results and summary
+
+#### Frontend
+- **Framework**: React + TypeScript + Vite
+- **Features**: 
+  - PDF upload (single or bulk)
+  - JSON paste for validation
+  - Invoice table with filtering and search
+  - Pagination (6 rows per page)
+  - Status badges and error display
+- **Integration**: Calls backend API endpoints
 
 ---
 
@@ -927,6 +1145,88 @@ Relevant AI conversation logs, screenshots, and notes are stored in the `/ai-not
 - `frontend-state-management.md` - State management decision
 
 *Note: Sensitive information has been redacted from these logs.*
+
+---
+
+## Assumptions & Limitations
+
+### Intentional Simplifications
+
+Due to time constraints and scope, the following were intentionally simplified:
+
+1. **PDF Format Assumptions**
+   - Optimized for German B2B invoices (SUPEDIO format)
+   - Assumes invoices have recognizable labels (Rechnung, Invoice Number, etc.)
+   - May not handle highly unstructured or image-based PDFs well
+   - No OCR for scanned documents (assumes text-based PDFs)
+
+2. **Extraction Limitations**
+   - Line item extraction works best with table-based layouts
+   - Text-based extraction is a fallback and may miss some items
+   - Multi-page invoices: Only first page used for fast detection
+   - Complex nested tables may not parse correctly
+
+3. **Validation Rules**
+   - Fixed set of 19 rules (not configurable via config file)
+   - Duplicate detection is in-memory only (no persistent storage)
+   - Tax rate assumptions: Defaults to 19% for German VAT
+   - Currency support limited to: EUR, USD, GBP, CHF, INR
+
+4. **API & Frontend**
+   - No authentication/authorization implemented
+   - No rate limiting (mentioned in production considerations but not implemented)
+   - No persistent storage (results are returned, not saved)
+   - Frontend is a simple demo UI (not production-ready with error boundaries, etc.)
+
+5. **Error Handling**
+   - Basic error messages (could be more user-friendly)
+   - No retry logic for failed extractions
+   - No partial results for batch processing (all-or-nothing per file)
+
+### Known Edge Cases That May Break
+
+1. **PDF Parsing**
+   - PDFs with embedded images instead of text (no OCR)
+   - PDFs with unusual encodings or corrupted structure
+   - Very large PDFs (>100MB) may cause memory issues
+   - PDFs with password protection (not handled)
+
+2. **Date Parsing**
+   - Unusual date formats not in the pattern list
+   - Dates in languages other than German/English
+   - Ambiguous dates (e.g., "01/02/2024" - is it Jan 2 or Feb 1?)
+
+3. **Number Parsing**
+   - Mixed number formats in the same document
+   - Very large numbers may lose precision
+   - Currency symbols in unexpected positions
+
+4. **Line Item Extraction**
+   - Line items spanning multiple pages
+   - Nested line items (sub-items) may not be captured correctly
+   - Line items without clear delimiters
+
+5. **Validation**
+   - Duplicate detection only works within a single batch (no cross-batch detection)
+   - Rounding errors in calculations may cause false positives
+   - Very old invoices (outside ±5 years) flagged as warnings
+
+6. **Frontend**
+   - Very large JSON payloads may cause browser performance issues
+   - No file size limits on PDF uploads
+   - Browser compatibility: Modern browsers only (Chrome, Firefox, Safari, Edge)
+
+### Future Improvements
+
+To make this production-ready, consider:
+- Add OCR support for scanned documents
+- Implement persistent storage for duplicate detection
+- Add authentication and rate limiting
+- Make validation rules configurable
+- Add retry logic and better error recovery
+- Implement proper logging and monitoring
+- Add database for audit trails
+- Support more invoice formats and languages
 
 ---
 

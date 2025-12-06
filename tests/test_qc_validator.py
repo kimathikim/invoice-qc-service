@@ -287,8 +287,9 @@ class TestValidateFromDicts:
         result = qc_validator.validate_from_dicts(invoice_dicts)
         assert result.summary.total_invoices == 1
         assert result.summary.invalid_invoices == 1
-        # Should have parse error
-        assert any("parse_error" in str(e) for e in result.results[0].errors)
+        # Should have missing field errors (not parse_error since we extract individual field errors)
+        assert len(result.results[0].errors) > 0
+        assert any("missing_field" in str(e) for e in result.results[0].errors)
 
 
 class TestErrorMessageFormat:

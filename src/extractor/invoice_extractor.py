@@ -77,7 +77,7 @@ class InvoiceExtractor:
     def __init__(self, enable_fast_detection: bool = True) -> None:
         """
         Initialize the invoice extractor
-        
+
         Args:
             enable_fast_detection: If True, quickly check if PDF is an invoice before full extraction
         """
@@ -85,6 +85,7 @@ class InvoiceExtractor:
         self.enable_fast_detection = enable_fast_detection
         if enable_fast_detection:
             from src.extractor.invoice_detector import InvoiceDetector
+
             self.invoice_detector = InvoiceDetector(min_confidence=0.3)
         else:
             self.invoice_detector = None
@@ -108,7 +109,9 @@ class InvoiceExtractor:
             # Step 0: Fast invoice detection (skip if not an invoice)
             if self.enable_fast_detection and self.invoice_detector:
                 logger.info(f"Quick invoice detection for {pdf_path.name}")
-                is_invoice, confidence, reason = self.invoice_detector.is_likely_invoice(pdf_path, max_pages=1)
+                is_invoice, confidence, reason = self.invoice_detector.is_likely_invoice(
+                    pdf_path, max_pages=1
+                )
                 if not is_invoice:
                     logger.warning(f"PDF does not appear to be an invoice: {reason}")
                     return InvoiceExtractionResult(
@@ -121,7 +124,9 @@ class InvoiceExtractor:
                             "invoice_detection_confidence": confidence,
                         },
                     )
-                logger.info(f"Invoice detection passed (confidence: {confidence:.2f}), proceeding with extraction")
+                logger.info(
+                    f"Invoice detection passed (confidence: {confidence:.2f}), proceeding with extraction"
+                )
 
             # Step 1: Extract text from PDF
             document = self.text_extractor.extract(pdf_path)

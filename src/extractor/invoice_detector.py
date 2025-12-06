@@ -73,7 +73,7 @@ MONETARY_PATTERNS = [
 class InvoiceDetector:
     """
     Fast invoice detection using keyword and pattern matching.
-    
+
     Checks only the first page to quickly determine if a PDF is likely an invoice.
     """
 
@@ -88,7 +88,9 @@ class InvoiceDetector:
         """
         self.min_confidence = min_confidence
 
-    def is_likely_invoice(self, pdf_path: str | Path, max_pages: int = 1) -> tuple[bool, float, str]:
+    def is_likely_invoice(
+        self, pdf_path: str | Path, max_pages: int = 1
+    ) -> tuple[bool, float, str]:
         """
         Quickly check if a PDF is likely an invoice.
 
@@ -116,7 +118,7 @@ class InvoiceDetector:
             with pdfplumber.open(pdf_path) as pdf:
                 # Extract text from first page(s) only
                 text_samples: list[str] = []
-                for page_num, page in enumerate(pdf.pages[:max_pages], start=1):
+                for _page_num, page in enumerate(pdf.pages[:max_pages], start=1):
                     page_text = page.extract_text() or ""
                     text_samples.append(page_text.lower())
 
@@ -162,13 +164,17 @@ class InvoiceDetector:
         max_score += 0.4
 
         # Check for invoice number patterns (weight: 0.3)
-        invoice_number_found = any(re.search(pattern, text, re.IGNORECASE) for pattern in INVOICE_NUMBER_PATTERNS)
+        invoice_number_found = any(
+            re.search(pattern, text, re.IGNORECASE) for pattern in INVOICE_NUMBER_PATTERNS
+        )
         invoice_number_score = 0.3 if invoice_number_found else 0.0
         score += invoice_number_score
         max_score += 0.3
 
         # Check for monetary amounts (weight: 0.2)
-        monetary_matches = sum(1 for pattern in MONETARY_PATTERNS if re.search(pattern, text, re.IGNORECASE))
+        monetary_matches = sum(
+            1 for pattern in MONETARY_PATTERNS if re.search(pattern, text, re.IGNORECASE)
+        )
         monetary_score = min(monetary_matches / 2.0, 1.0) * 0.2  # Max 0.2 points
         score += monetary_score
         max_score += 0.2
@@ -190,4 +196,3 @@ class InvoiceDetector:
             confidence = 0.0
 
         return min(confidence, 1.0)
-

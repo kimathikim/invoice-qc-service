@@ -466,7 +466,7 @@ class InvoiceQCValidator:
                     or inv_dict.get("source_file")
                     or f"invoice_{i}"
                 )
-                
+
                 # Extract individual field errors from Pydantic ValidationError
                 field_errors: list[str] = []
                 for error in e.errors():
@@ -474,12 +474,14 @@ class InvoiceQCValidator:
                     loc = error.get("loc", ())
                     error_type = error.get("type", "validation_error")
                     error_msg = error.get("msg", "Validation failed")
-                    
+
                     # Build field path
                     if loc:
                         # Join location tuple into field path (e.g., "invoice_number" or "seller.name")
-                        field_path = ".".join(str(loc_item) for loc_item in loc if loc_item != "__root__")
-                        
+                        field_path = ".".join(
+                            str(loc_item) for loc_item in loc if loc_item != "__root__"
+                        )
+
                         # Format based on error type
                         if error_type == "missing":
                             field_errors.append(f"missing_field: {field_path}")
@@ -490,11 +492,11 @@ class InvoiceQCValidator:
                     else:
                         # No specific field, use general error message
                         field_errors.append(f"parse_error: {error_msg}")
-                
+
                 # If no individual errors extracted, use the full error message
                 if not field_errors:
                     field_errors = [f"parse_error: {str(e)}"]
-                
+
                 parse_errors.append(
                     InvoiceQCResult(
                         invoice_id=str(invoice_id),
