@@ -1,0 +1,204 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Invoice Validation Rules Reference",
+  "description": "Documentation of all validation rules for QC",
+  "rules": {
+    "completeness": [
+      {
+        "id": "COMP-001",
+        "name": "Invoice Number Required",
+        "severity": "error",
+        "description": "Every invoice must have a unique, non-empty invoice number for identification and tracking.",
+        "field": "invoice_number",
+        "check": "Non-empty string"
+      },
+      {
+        "id": "COMP-002",
+        "name": "Invoice Date Required",
+        "severity": "error",
+        "description": "Every invoice must have an issue date for legal and accounting purposes.",
+        "field": "invoice_date",
+        "check": "Valid date"
+      },
+      {
+        "id": "COMP-003",
+        "name": "Seller Name Required",
+        "severity": "error",
+        "description": "Seller/vendor name is essential for identifying the issuing party.",
+        "field": "seller.name",
+        "check": "Non-empty string"
+      },
+      {
+        "id": "COMP-004",
+        "name": "Buyer Name Required",
+        "severity": "error",
+        "description": "Buyer/customer name is essential for identifying the receiving party.",
+        "field": "buyer.name",
+        "check": "Non-empty string"
+      },
+      {
+        "id": "COMP-005",
+        "name": "Totals Required",
+        "severity": "error",
+        "description": "All monetary totals (net, tax, gross) are required for accounting.",
+        "field": "net_total, tax_amount, gross_total",
+        "check": "Non-null decimal values"
+      },
+      {
+        "id": "COMP-006",
+        "name": "Line Items Required",
+        "severity": "warning",
+        "description": "Invoices typically should have at least one line item detailing the purchase.",
+        "field": "line_items",
+        "check": "At least 1 line item"
+      }
+    ],
+    "format": [
+      {
+        "id": "FMT-001",
+        "name": "Date in Reasonable Range",
+        "severity": "warning",
+        "description": "Invoice dates should not be too far in the past or future.",
+        "field": "invoice_date",
+        "check": "Date within ±5 years of current date",
+        "parameters": {
+          "years_past": 5,
+          "years_future": 1
+        }
+      },
+      {
+        "id": "FMT-002",
+        "name": "Valid Currency Code",
+        "severity": "error",
+        "description": "Currency must be a valid ISO 4217 currency code from supported list.",
+        "field": "currency",
+        "check": "One of [EUR, USD, GBP, CHF, INR]"
+      },
+      {
+        "id": "FMT-003",
+        "name": "Invoice Number Format",
+        "severity": "info",
+        "description": "Invoice numbers typically follow alphanumeric patterns.",
+        "field": "invoice_number",
+        "check": "3-50 alphanumeric characters with hyphens, underscores, slashes, dots"
+      }
+    ],
+    "business": [
+      {
+        "id": "BIZ-001",
+        "name": "Line Items Sum Matches Net Total",
+        "severity": "error",
+        "description": "The sum of all line item totals should equal the invoice net total.",
+        "field": "line_items, net_total",
+        "check": "Σ(line_totals) ≈ net_total",
+        "parameters": {
+          "tolerance": 0.05
+        }
+      },
+      {
+        "id": "BIZ-002",
+        "name": "Tax Calculation Correct",
+        "severity": "error",
+        "description": "Net total plus tax amount should equal gross total.",
+        "field": "net_total, tax_amount, gross_total",
+        "check": "net_total + tax_amount ≈ gross_total",
+        "parameters": {
+          "tolerance": 0.05
+        }
+      },
+      {
+        "id": "BIZ-003",
+        "name": "Tax Rate Reasonable",
+        "severity": "warning",
+        "description": "Calculated tax rate should match the stated tax rate.",
+        "field": "tax_rate, tax_amount, net_total",
+        "check": "(tax_amount / net_total) * 100 ≈ tax_rate",
+        "parameters": {
+          "tolerance_percentage_points": 0.5
+        }
+      },
+      {
+        "id": "BIZ-004",
+        "name": "Due Date After Invoice Date",
+        "severity": "error",
+        "description": "Payment due date cannot be before the invoice issue date.",
+        "field": "due_date, invoice_date",
+        "check": "due_date >= invoice_date"
+      },
+      {
+        "id": "BIZ-005",
+        "name": "Line Item Calculation Correct",
+        "severity": "warning",
+        "description": "Each line item's quantity × unit price should equal line total.",
+        "field": "line_items[].quantity, unit_price, line_total",
+        "check": "quantity × unit_price ≈ line_total",
+        "parameters": {
+          "tolerance": 0.02
+        }
+      }
+    ],
+    "anomaly": [
+      {
+        "id": "ANOM-001",
+        "name": "Totals Not Negative",
+        "severity": "error",
+        "description": "Invoice totals should not be negative (except for credit notes).",
+        "field": "net_total, tax_amount, gross_total",
+        "check": "All totals >= 0"
+      },
+      {
+        "id": "ANOM-002",
+        "name": "Line Item Positions Sequential",
+        "severity": "info",
+        "description": "Line item position numbers should be sequential (1, 2, 3...).",
+        "field": "line_items[].position",
+        "check": "Positions are 1, 2, 3, ..., n"
+      },
+      {
+        "id": "ANOM-003",
+        "name": "Suspiciously High Total",
+        "severity": "warning",
+        "description": "Very high invoice totals may need additional review.",
+        "field": "gross_total",
+        "check": "gross_total <= threshold",
+        "parameters": {
+          "threshold": 1000000
+        }
+      },
+      {
+        "id": "ANOM-004",
+        "name": "Suspiciously Low Total",
+        "severity": "warning",
+        "description": "Very low or zero invoice totals may indicate extraction errors.",
+        "field": "gross_total",
+        "check": "gross_total > threshold",
+        "parameters": {
+          "threshold": 0.01
+        }
+      }
+    ],
+    "duplicate": [
+      {
+        "id": "DUP-001",
+        "name": "Duplicate Invoice Detection",
+        "severity": "error",
+        "description": "Same invoice number + seller + date combination should not exist multiple times.",
+        "field": "invoice_number, seller.name, invoice_date",
+        "check": "Unique combination across all processed invoices"
+      }
+    ]
+  },
+  "severity_definitions": {
+    "error": "Critical issue - Invoice cannot be processed without resolution",
+    "warning": "Non-critical issue - Invoice can proceed but should be reviewed",
+    "info": "Informational - May indicate issues but not blocking"
+  },
+  "category_definitions": {
+    "completeness": "Rules ensuring all required information is present",
+    "format": "Rules ensuring data matches expected patterns and types",
+    "business": "Rules enforcing logical business constraints and mathematical correctness",
+    "anomaly": "Rules detecting suspicious patterns that may indicate errors",
+    "duplicate": "Rules preventing duplicate invoice processing"
+  }
+}
+

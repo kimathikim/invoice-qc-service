@@ -1,0 +1,308 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://example.com/invoice-qc/invoice-schema.json",
+  "title": "B2B Invoice Schema",
+  "description": "Schema for B2B invoice data extraction and validation",
+  "type": "object",
+  "required": [
+    "invoice_number",
+    "invoice_date",
+    "seller",
+    "buyer",
+    "currency",
+    "net_total",
+    "tax_rate",
+    "tax_amount",
+    "gross_total"
+  ],
+  "properties": {
+    "invoice_number": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique invoice/order identifier"
+    },
+    "external_reference": {
+      "type": ["string", "null"],
+      "description": "External reference number (e.g., customer's PO number)"
+    },
+    "customer_number": {
+      "type": ["string", "null"],
+      "description": "Customer account number with seller"
+    },
+    "order_number": {
+      "type": ["string", "null"],
+      "description": "Internal order/requisition number"
+    },
+    "invoice_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date the invoice was issued (ISO 8601)"
+    },
+    "due_date": {
+      "type": ["string", "null"],
+      "format": "date",
+      "description": "Payment due date (ISO 8601)"
+    },
+    "seller": {
+      "$ref": "#/definitions/Party",
+      "description": "Seller/vendor information"
+    },
+    "buyer": {
+      "$ref": "#/definitions/Party",
+      "description": "Buyer/customer information"
+    },
+    "purchaser_contact": {
+      "$ref": "#/definitions/ContactPerson",
+      "description": "Contact person for purchase inquiries"
+    },
+    "delivery": {
+      "$ref": "#/definitions/DeliveryInfo",
+      "description": "Delivery information"
+    },
+    "payment_terms": {
+      "$ref": "#/definitions/PaymentTerms",
+      "description": "Payment terms and conditions"
+    },
+    "currency": {
+      "type": "string",
+      "enum": ["EUR", "USD", "GBP", "CHF", "INR"],
+      "default": "EUR",
+      "description": "Invoice currency (ISO 4217)"
+    },
+    "net_total": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Total amount before tax"
+    },
+    "tax_rate": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 19.0,
+      "description": "Tax rate percentage"
+    },
+    "tax_amount": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Total tax amount"
+    },
+    "gross_total": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Total amount including tax"
+    },
+    "line_items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/LineItem"
+      },
+      "default": [],
+      "description": "List of line items on the invoice"
+    },
+    "source_file": {
+      "type": ["string", "null"],
+      "description": "Original PDF filename"
+    },
+    "extraction_confidence": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Confidence score of the extraction (0-1)"
+    },
+    "notes": {
+      "type": ["string", "null"],
+      "description": "Additional notes or comments"
+    }
+  },
+  "definitions": {
+    "Address": {
+      "type": "object",
+      "properties": {
+        "street": {
+          "type": ["string", "null"],
+          "description": "Street address with house number"
+        },
+        "city": {
+          "type": ["string", "null"],
+          "description": "City name"
+        },
+        "postal_code": {
+          "type": ["string", "null"],
+          "description": "Postal/ZIP code"
+        },
+        "state": {
+          "type": ["string", "null"],
+          "description": "State or region code"
+        },
+        "country": {
+          "type": "string",
+          "default": "Deutschland",
+          "description": "Country name"
+        }
+      },
+      "required": ["country"]
+    },
+    "Party": {
+      "type": "object",
+      "required": ["name", "address"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Company or organization name"
+        },
+        "trading_name": {
+          "type": ["string", "null"],
+          "description": "Trading/operating name if different from legal name"
+        },
+        "address": {
+          "$ref": "#/definitions/Address",
+          "description": "Party's address"
+        },
+        "tax_id": {
+          "type": ["string", "null"],
+          "description": "Tax identification number (e.g., VAT ID)"
+        },
+        "fax": {
+          "type": ["string", "null"],
+          "description": "Fax number"
+        },
+        "phone": {
+          "type": ["string", "null"],
+          "description": "Phone number"
+        },
+        "email": {
+          "type": ["string", "null"],
+          "format": "email",
+          "description": "Email address"
+        }
+      }
+    },
+    "ContactPerson": {
+      "type": ["object", "null"],
+      "properties": {
+        "name": {
+          "type": ["string", "null"],
+          "description": "Contact person's name"
+        },
+        "phone": {
+          "type": ["string", "null"],
+          "description": "Direct phone number"
+        },
+        "fax": {
+          "type": ["string", "null"],
+          "description": "Direct fax number"
+        },
+        "email": {
+          "type": ["string", "null"],
+          "format": "email",
+          "description": "Direct email address"
+        }
+      }
+    },
+    "DeliveryInfo": {
+      "type": ["object", "null"],
+      "properties": {
+        "address": {
+          "$ref": "#/definitions/Address",
+          "description": "Delivery address if different from buyer"
+        },
+        "department": {
+          "type": ["string", "null"],
+          "description": "Department name (e.g., 'Zentraleinkauf')"
+        },
+        "desired_date": {
+          "type": ["string", "null"],
+          "format": "date",
+          "description": "Requested delivery date"
+        },
+        "terms": {
+          "type": ["string", "null"],
+          "description": "Delivery terms/conditions"
+        }
+      }
+    },
+    "PaymentTerms": {
+      "type": ["object", "null"],
+      "properties": {
+        "description": {
+          "type": ["string", "null"],
+          "description": "Payment terms description"
+        },
+        "discount_days": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "description": "Number of days for early payment discount"
+        },
+        "discount_percentage": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Early payment discount percentage"
+        },
+        "due_days": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "description": "Number of days until payment is due"
+        },
+        "due_date": {
+          "type": ["string", "null"],
+          "format": "date",
+          "description": "Explicit due date if specified"
+        }
+      }
+    },
+    "LineItem": {
+      "type": "object",
+      "required": ["position", "description", "quantity", "unit", "unit_price", "line_total"],
+      "properties": {
+        "position": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Line item position number (1-indexed)"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Article/product description"
+        },
+        "supplier_article_number": {
+          "type": ["string", "null"],
+          "description": "Supplier's article/SKU number"
+        },
+        "internal_material_number": {
+          "type": ["string", "null"],
+          "description": "Buyer's internal material number"
+        },
+        "cost_center": {
+          "type": ["string", "null"],
+          "description": "Cost center code for accounting"
+        },
+        "quantity": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Quantity ordered"
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unit of measure (e.g., 'VE', 'Stück', 'kg')"
+        },
+        "unit_price": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Price per unit"
+        },
+        "unit_conversion": {
+          "type": ["string", "null"],
+          "description": "Unit conversion info (e.g., '1 VE=20 Stück')"
+        },
+        "line_total": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Total for this line item"
+        }
+      }
+    }
+  }
+}
+
