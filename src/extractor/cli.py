@@ -66,7 +66,6 @@ def cmd_extract(args: argparse.Namespace) -> int:
     else:
         console.print(json_output)
 
-
     if result.is_valid:
         console.print("\n[green]✓ Extraction successful[/green]")
         console.print(f"  Confidence: {result.extraction_metadata.get('confidence_score', 0):.0%}")
