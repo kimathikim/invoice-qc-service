@@ -7,7 +7,7 @@ from src.validators.base import ValidationCategory, ValidationResult, Validation
 class TotalsNotNegative(ValidationRule):
     """All monetary totals should not be negative"""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             rule_id="ANOM-001",
             name="Totals Not Negative",

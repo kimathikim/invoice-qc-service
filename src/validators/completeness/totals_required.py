@@ -7,7 +7,7 @@ from src.validators.base import ValidationCategory, ValidationResult, Validation
 class TotalsRequired(ValidationRule):
     """Invoice must have net, tax, and gross totals"""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             rule_id="COMP-005",
             name="Totals Required",
@@ -17,7 +17,7 @@ class TotalsRequired(ValidationRule):
         )
 
     def validate(self, invoice: Invoice) -> ValidationResult:
-        missing = []
+        missing: list[str] = []
         if invoice.net_total is None:
             missing.append("net_total")
         if invoice.tax_amount is None:

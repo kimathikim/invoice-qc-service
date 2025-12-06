@@ -1,7 +1,7 @@
 """Line item schema for invoice line items"""
 
 from decimal import Decimal
-from typing import Optional
+from typing import Any, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -28,7 +28,7 @@ class LineItem(BaseModel):
 
     @field_validator("quantity", "unit_price", "line_total", mode="before")
     @classmethod
-    def parse_decimal(cls, v):
+    def parse_decimal(cls, v: Any) -> Decimal:
         """Parse decimal values, handling german number format(comma as decimal separator)"""
         if isinstance(v, str):
             v = v.replace(".", "").replace(",", ".")

@@ -7,7 +7,7 @@ from src.validators.base import ValidationCategory, ValidationResult, Validation
 class DueDateAfterInvoiceDate(ValidationRule):
     """Due date must be on or after invoice date"""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             rule_id="BIZ-004",
             name="Due Date After Invoice Date",

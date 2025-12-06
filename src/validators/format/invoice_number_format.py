@@ -9,7 +9,7 @@ from src.validators.base import ValidationCategory, ValidationResult, Validation
 class InvoiceNumberFormat(ValidationRule):
     """Invoice number should follow expected patterns"""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             rule_id="FMT-003",
             name="Invoice Number Format",

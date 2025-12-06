@@ -7,7 +7,7 @@ from src.validators.base import ValidationCategory, ValidationResult, Validation
 class LineItemPositionSequential(ValidationRule):
     """Line item positions should be sequential starting from 1"""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             rule_id="ANOM-002",
             name="Line Item Positions Sequential",

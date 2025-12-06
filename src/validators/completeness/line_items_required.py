@@ -7,7 +7,7 @@ from src.validators.base import ValidationCategory, ValidationResult, Validation
 class LineItemsRequired(ValidationRule):
     """Invoice should have at least one line item"""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             rule_id="COMP-006",
             name="Line Items Required",

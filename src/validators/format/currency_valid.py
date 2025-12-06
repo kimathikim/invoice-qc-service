@@ -8,7 +8,7 @@ from src.validators.base import ValidationCategory, ValidationResult, Validation
 class CurrencyValid(ValidationRule):
     """Currency must be a known/supported currency code"""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             rule_id="FMT-002",
             name="Valid Currency Code",

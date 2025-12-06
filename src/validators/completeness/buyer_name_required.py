@@ -7,7 +7,7 @@ from src.validators.base import ValidationCategory, ValidationResult, Validation
 class BuyerNameRequired(ValidationRule):
     """Buyer name must not be empty"""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             rule_id="COMP-004",
             name="Buyer Name Required",

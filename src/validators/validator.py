@@ -32,11 +32,11 @@ class InvoiceValidator:
     Main validation engine that runs all configured rules against an invoice.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.rules: list[ValidationRule] = []
         self._initialize_default_rules()
 
-    def _initialize_default_rules(self):
+    def _initialize_default_rules(self) -> None:
         """Initialize with all default validation rules"""
         # Completeness rules
         self.rules.extend(
@@ -81,7 +81,7 @@ class InvoiceValidator:
             ]
         )
 
-    def add_rule(self, rule: ValidationRule):
+    def add_rule(self, rule: ValidationRule) -> None:
         """Add a custom validation rule"""
         self.rules.append(rule)
 
@@ -127,7 +127,7 @@ class InvoiceValidator:
         is_valid = len(errors) == 0
         return is_valid, errors, warnings
 
-    def get_rules_summary(self) -> list[dict]:
+    def get_rules_summary(self) -> list[dict[str, str]]:
         """Get a summary of all registered rules"""
         return [
             {

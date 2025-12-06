@@ -7,7 +7,7 @@ from src.validators.base import ValidationCategory, ValidationResult, Validation
 class InvoiceDateRequired(ValidationRule):
     """Invoice must have a valid invoice date"""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             rule_id="COMP-002",
             name="Invoice Date Required",

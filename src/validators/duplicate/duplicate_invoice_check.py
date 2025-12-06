@@ -10,7 +10,7 @@ class DuplicateInvoiceCheck(ValidationRule):
     Note: This rule requires a list of existing invoices for comparison.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             rule_id="DUP-001",
             name="Duplicate Invoice Detection",
@@ -20,7 +20,7 @@ class DuplicateInvoiceCheck(ValidationRule):
         )
         self._existing_invoices: list[Invoice] = []
 
-    def set_existing_invoices(self, invoices: list[Invoice]):
+    def set_existing_invoices(self, invoices: list[Invoice]) -> None:
         """Set the list of existing invoices to check against"""
         self._existing_invoices = invoices
 

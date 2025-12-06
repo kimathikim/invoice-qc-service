@@ -2,7 +2,7 @@
 
 from datetime import date
 from decimal import Decimal
-from typing import Optional
+from typing import Any, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -74,14 +74,14 @@ class Invoice(BaseModel):
 
     @field_validator("net_total", "tax_amount", "gross_total", "tax_rate", mode="before")
     @classmethod
-    def parse_decimal(cls, v):
+    def parse_decimal(cls, v: Any) -> Decimal:
         """Parse decimal values, handling German number format"""
         if isinstance(v, str):
             v = v.replace(".", "").replace(",", ".")
         return Decimal(str(v))
 
     @model_validator(mode="after")
-    def validate_dates(self):
+    def validate_dates(self) -> "Invoice":
         """Validate that due_date is not before invoice_date"""
         if self.due_date and self.due_date < self.invoice_date:
             raise ValueError("due_date cannot be before invoice_date")

@@ -7,7 +7,7 @@ from src.validators.base import ValidationCategory, ValidationResult, Validation
 class InvoiceNumberRequired(ValidationRule):
     """Invoice must have a non-empty invoice number"""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             rule_id="COMP-001",
             name="Invoice Number Required",
