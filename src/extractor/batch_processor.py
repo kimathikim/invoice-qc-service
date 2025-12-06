@@ -136,29 +136,58 @@ class BatchProcessor:
             invoice_json = result.invoice.model_dump_json()
             invoice_dict = json.loads(invoice_json)
 
-            # Flatten the structure for cleaner output
+            # Format dates as strings (YYYY-MM-DD)
+            invoice_date = None
+            if invoice_dict.get("invoice_date"):
+                if isinstance(invoice_dict["invoice_date"], str):
+                    invoice_date = invoice_dict["invoice_date"]
+                else:
+                    # Convert date object to YYYY-MM-DD string
+                    from datetime import date as date_type
+                    if isinstance(invoice_dict["invoice_date"], date_type):
+                        invoice_date = invoice_dict["invoice_date"].isoformat()
+                    else:
+                        invoice_date = str(invoice_dict["invoice_date"])
+
+            due_date = None
+            if invoice_dict.get("due_date"):
+                if isinstance(invoice_dict["due_date"], str):
+                    due_date = invoice_dict["due_date"]
+                else:
+                    # Convert date object to YYYY-MM-DD string
+                    from datetime import date as date_type
+                    if isinstance(invoice_dict["due_date"], date_type):
+                        due_date = invoice_dict["due_date"].isoformat()
+                    else:
+                        due_date = str(invoice_dict["due_date"])
+
+            # Format currency as string (e.g., "EUR")
+            currency = None
+            if invoice_dict.get("currency"):
+                currency = invoice_dict["currency"].value if hasattr(invoice_dict["currency"], "value") else str(invoice_dict["currency"])
+
+            # Build clean output matching validation format
             output = {
                 "invoice_number": invoice_dict.get("invoice_number"),
-                "invoice_date": invoice_dict.get("invoice_date"),
-                "due_date": invoice_dict.get("due_date"),
+                "invoice_date": invoice_date,
+                "due_date": due_date,
                 "seller_name": invoice_dict.get("seller", {}).get("name"),
                 "buyer_name": invoice_dict.get("buyer", {}).get("name"),
-                "currency": invoice_dict.get("currency"),
-                "net_total": invoice_dict.get("net_total"),
-                "tax_rate": invoice_dict.get("tax_rate"),
-                "tax_amount": invoice_dict.get("tax_amount"),
-                "gross_total": invoice_dict.get("gross_total"),
+                "currency": currency,
+                "net_total": float(invoice_dict.get("net_total", 0)) if invoice_dict.get("net_total") is not None else None,
+                "tax_amount": float(invoice_dict.get("tax_amount", 0)) if invoice_dict.get("tax_amount") is not None else None,
+                "gross_total": float(invoice_dict.get("gross_total", 0)) if invoice_dict.get("gross_total") is not None else None,
                 "line_items": [
                     {
-                        "position": item.get("position"),
+                        "position": int(item.get("position")) if item.get("position") is not None else (idx + 1),
                         "description": item.get("description"),
-                        "quantity": item.get("quantity"),
-                        "unit_price": item.get("unit_price"),
-                        "line_total": item.get("line_total"),
+                        "quantity": float(item.get("quantity", 0)) if item.get("quantity") is not None else None,
+                        "unit_price": float(item.get("unit_price", 0)) if item.get("unit_price") is not None else None,
+                        "line_total": float(item.get("line_total", 0)) if item.get("line_total") is not None else None,
                     }
-                    for item in invoice_dict.get("line_items", [])
+                    for idx, item in enumerate(invoice_dict.get("line_items", []))
                 ],
-                # Metadata
+                # Metadata (only for internal use, can be filtered out)
                 "_source_file": str(pdf_file),
                 "_is_valid": result.is_valid,
                 "_confidence": result.extraction_metadata.get("confidence_score", 0),
@@ -166,8 +195,15 @@ class BatchProcessor:
                 "_warnings": result.warnings if result.warnings else None,
             }
 
-            # Remove None values for cleaner output
-            return {k: v for k, v in output.items() if v is not None}
+            # Remove None values for cleaner output (but keep metadata)
+            clean_output = {}
+            for k, v in output.items():
+                if k.startswith("_"):
+                    # Always include metadata fields
+                    clean_output[k] = v
+                elif v is not None:
+                    clean_output[k] = v
+            return clean_output
 
         else:
             return {

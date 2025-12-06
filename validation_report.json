@@ -1,0 +1,189 @@
+{
+  "invoices": [
+    {
+      "invoice_number": "UFNR34343",
+      "invoice_date": "2024-05-22",
+      "seller_name": "ABC Corporation",
+      "buyer_name": "Beispielname Unternehmen",
+      "currency": "EUR",
+      "net_total": 64.0,
+      "tax_rate": 19.0,
+      "tax_amount": 12.16,
+      "gross_total": 76.16,
+      "line_items": [
+        {
+          "position": 1,
+          "description": "Sterilisationsmittel",
+          "quantity": "4",
+          "unit_price": "16.0000",
+          "line_total": "64.00"
+        }
+      ],
+      "_source_file": "/home/vandi/Downloads/OneDrive_1_12-6-2025/sample_pdf_1.pdf",
+      "_is_valid": true,
+      "_confidence": 1.0
+    },
+    {
+      "invoice_number": "UFNR234953",
+      "invoice_date": "2022-05-02",
+      "seller_name": "JKL Corporation",
+      "buyer_name": "Softwareunternehmen",
+      "currency": "EUR",
+      "net_total": 216.0,
+      "tax_rate": 19.0,
+      "tax_amount": 41.04,
+      "gross_total": 257.04,
+      "line_items": [
+        {
+          "position": 1,
+          "description": "LED-Monitore 12'",
+          "quantity": "4",
+          "unit_price": "16.0000",
+          "line_total": "64.00"
+        },
+        {
+          "position": 2,
+          "description": "USB-Maus",
+          "quantity": "2",
+          "unit_price": "16.0000",
+          "line_total": "32.00"
+        },
+        {
+          "position": 3,
+          "description": "mechanische Tastatur",
+          "quantity": "5",
+          "unit_price": "24.0000",
+          "line_total": "120.00"
+        }
+      ],
+      "_source_file": "/home/vandi/Downloads/OneDrive_1_12-6-2025/sample_pdf_2.pdf",
+      "_is_valid": true,
+      "_confidence": 1.0
+    },
+    {
+      "invoice_number": "UFNR34869",
+      "invoice_date": "2025-05-28",
+      "seller_name": "ERT Corporation",
+      "buyer_name": "Beispiel Bergbauunternehmen",
+      "currency": "EUR",
+      "net_total": 1080.0,
+      "tax_rate": 19.0,
+      "tax_amount": 205.2,
+      "gross_total": 1285.2,
+      "line_items": [
+        {
+          "position": 1,
+          "description": "Bohrmaschine",
+          "quantity": "4",
+          "unit_price": "160.0000",
+          "line_total": "640.00"
+        },
+        {
+          "position": 2,
+          "description": "Bergmannshelm mit Fackeln",
+          "quantity": "2",
+          "unit_price": "160.0000",
+          "line_total": "320.00"
+        },
+        {
+          "position": 3,
+          "description": "Schaufeln",
+          "quantity": "5",
+          "unit_price": "24.0000",
+          "line_total": "120.00"
+        }
+      ],
+      "_source_file": "/home/vandi/Downloads/OneDrive_1_12-6-2025/sample_pdf_3.pdf",
+      "_is_valid": true,
+      "_confidence": 1.0
+    },
+    {
+      "invoice_number": "UFNR123456",
+      "invoice_date": "2022-05-02",
+      "seller_name": "XYZ Corporation",
+      "buyer_name": "Freiburg Gesundheitszentrum",
+      "currency": "EUR",
+      "net_total": 216.0,
+      "tax_rate": 19.0,
+      "tax_amount": 41.04,
+      "gross_total": 257.04,
+      "line_items": [
+        {
+          "position": 1,
+          "description": "Schutzmaske Medium",
+          "quantity": "4",
+          "unit_price": "16.0000",
+          "line_total": "64.00"
+        },
+        {
+          "position": 2,
+          "description": "Disp Mask small CV_ w/o hook[49306]",
+          "quantity": "2",
+          "unit_price": "16.0000",
+          "line_total": "32.00"
+        },
+        {
+          "position": 3,
+          "description": "Standard-Monitoring EKG Elektrode / Clinical",
+          "quantity": "5",
+          "unit_price": "24.0000",
+          "line_total": "120.00"
+        }
+      ],
+      "_source_file": "/home/vandi/Downloads/OneDrive_1_12-6-2025/sample_pdf_4.pdf",
+      "_is_valid": true,
+      "_confidence": 1.0
+    },
+    {
+      "invoice_number": "UFNR89493",
+      "invoice_date": "2025-08-18",
+      "seller_name": "BMN Corporation",
+      "buyer_name": "Unternehmensunternehmen",
+      "currency": "EUR",
+      "net_total": 264.0,
+      "tax_rate": 19.0,
+      "tax_amount": 50.16,
+      "gross_total": 314.16,
+      "line_items": [
+        {
+          "position": 1,
+          "description": "Hefter- und Stecknadelset",
+          "quantity": "4",
+          "unit_price": "16.0000",
+          "line_total": "64.00"
+        },
+        {
+          "position": 2,
+          "description": "Ordner",
+          "quantity": "2",
+          "unit_price": "16.0000",
+          "line_total": "32.00"
+        },
+        {
+          "position": 3,
+          "description": "Schaufeln",
+          "quantity": "5",
+          "unit_price": "24.0000",
+          "line_total": "120.00"
+        },
+        {
+          "position": 4,
+          "description": "Schaufeln",
+          "quantity": "2",
+          "unit_price": "24.0000",
+          "line_total": "48.00"
+        }
+      ],
+      "_source_file": "/home/vandi/Downloads/OneDrive_1_12-6-2025/sample_pdf_5.pdf",
+      "_is_valid": true,
+      "_confidence": 1.0
+    }
+  ],
+  "_metadata": {
+    "processed_at": "2025-12-06T21:19:39.315437",
+    "total_files": 5,
+    "successful": 5,
+    "failed": 0,
+    "success_rate": "100.0%"
+  }
+}

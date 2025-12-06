@@ -212,11 +212,14 @@ pip install -r requirements.txt
 
 #### CLI Tool
 ```bash
-# Extract data from a single invoice PDF
-python -m src.extractor.cli extract path/to/invoice.pdf -o output.json
+# Extract data from PDFs in a directory
+python -m src.extractor.cli extract --pdf-dir pdfs --output extracted_invoices.json
 
-# Batch process all PDFs in a folder
-python -m src.extractor.cli batch path/to/invoices/ -o results.json
+# Validate extracted JSON invoices
+python -m src.extractor.cli validate --input extracted_invoices.json --report validation_report.json
+
+# Full run: Extract + Validate end-to-end
+python -m src.extractor.cli full-run --pdf-dir pdfs --report validation_report.json
 
 # Get information about a PDF without extraction
 python -m src.extractor.cli info path/to/invoice.pdf -v
@@ -532,6 +535,398 @@ pytest --cov=src --cov-report=html
 # Run specific test file
 pytest tests/test_validators.py -v
 ```
+
+---
+
+## How This Could Integrate Into a Larger System
+
+This section outlines integration patterns for enterprise document processing workflows.
+
+### 6.1 API Integration Patterns
+
+#### Post-Document Processing Integration
+
+After a document processing pipeline (OCR, classification, file upload) has handled incoming invoices, call the service to extract and validate:
+
+```python
+import requests
+
+# After document processing
+response = requests.post(
+    "http://invoice-qc-service:8000/extract-and-validate-pdfs",
+    files=[("files", open("invoice.pdf", "rb"))]
+)
+
+result = response.json()
+
+# Route based on validation results
+if result["summary"]["valid_invoices"] > 0:
+    send_to_erp(result["results"])
+else:
+    send_to_review_queue(result["results"])
+```
+
+#### Microservice Architecture
+
+The service is designed as a stateless microservice:
+- **Horizontally scalable**: Multiple instances behind a load balancer
+- **Containerized**: Deployed in Kubernetes, Docker Swarm, or similar
+- **Monitored**: Health check endpoint (`GET /health`) for service discovery
+- **Resilient**: Stateless design allows easy restart/replacement
+
+#### RESTful API Usage
+
+```bash
+# Validate JSON payload
+curl -X POST http://invoice-qc-service:8000/validate-json \
+  -H "Content-Type: application/json" \
+  -d '{"invoices": [...]}'
+
+# Extract and validate PDFs
+curl -X POST http://invoice-qc-service:8000/extract-and-validate-pdfs \
+  -F "files=@invoice1.pdf" -F "files=@invoice2.pdf"
+```
+
+### 6.2 Queue-Based Processing
+
+#### Message Queue Integration
+
+For high-volume processing, integrate with message queues (RabbitMQ, Kafka, SQS):
+
+```python
+# Consumer worker
+import pika
+import requests
+
+def process_invoice(ch, method, properties, body):
+    message = json.loads(body)
+    pdf_content = download_from_storage(message["pdf_url"])
+    
+    # Extract and validate
+    response = requests.post(
+        "http://invoice-qc-service:8000/extract-and-validate-pdfs",
+        files=[("files", ("invoice.pdf", pdf_content, "application/pdf"))]
+    )
+    
+    # Publish results to next queue
+    channel.basic_publish(
+        exchange='',
+        routing_key='invoice_validated',
+        body=json.dumps(response.json())
+    )
+    ch.basic_ack(delivery_tag=method.delivery_tag)
+
+channel.basic_consume(queue='invoice_processing', on_message_callback=process_invoice)
+channel.start_consuming()
+```
+
+#### Workflow Orchestration
+
+For complex workflows, integrate with Airflow, Prefect, or Temporal:
+
+```python
+# Airflow DAG example
+from airflow import DAG
+from airflow.operators.python import PythonOperator
+
+def extract_and_validate(**context):
+    response = requests.post(
+        "http://invoice-qc-service:8000/extract-and-validate-pdfs",
+        files=[("files", open(f"/data/invoices/{context['ds']}/*.pdf", "rb"))]
+    )
+    return response.json()
+
+dag = DAG('invoice_processing', schedule_interval='@daily')
+extract_task = PythonOperator(task_id='extract_and_validate', python_callable=extract_and_validate, dag=dag)
+```
+
+### 6.3 Scheduled Processing
+
+Use cron jobs for batch processing:
+
+```bash
+# Cron: Process invoices every hour
+0 * * * * python /app/scripts/batch_process.py
+```
+
+```python
+# batch_process.py
+import requests
+from pathlib import Path
+
+pdf_files = list(Path("/data/incoming_invoices").glob("*.pdf"))
+if pdf_files:
+    files = [("files", open(f, "rb")) for f in pdf_files]
+    response = requests.post(
+        "http://invoice-qc-service:8000/extract-and-validate-pdfs",
+        files=files
+    )
+    # Archive and send metrics
+    archive_files(pdf_files)
+    send_metrics(response.json()["summary"])
+```
+
+### 6.4 Dashboard Integration
+
+#### Monitoring & Metrics
+
+Export metrics to Prometheus, Datadog, or CloudWatch:
+
+```python
+from prometheus_client import Counter, Gauge
+
+validation_total = Counter('invoice_validations_total', 'Total validations')
+validation_valid = Gauge('invoice_validations_valid', 'Valid invoices')
+
+@app.post("/validate-json")
+async def validate_json(request: InvoiceValidationRequest):
+    qc_result = qc_validator.validate_from_dicts(request.invoices)
+    validation_total.inc(len(request.invoices))
+    validation_valid.set(qc_result.summary.valid_invoices)
+    return qc_result
+```
+
+#### Webhook Notifications
+
+Send validation results to external systems:
+
+```python
+@app.post("/validate-json")
+async def validate_json(request: InvoiceValidationRequest):
+    qc_result = qc_validator.validate_from_dicts(request.invoices)
+    
+    # Send webhook if configured
+    webhook_url = os.getenv("WEBHOOK_URL")
+    if webhook_url:
+        requests.post(webhook_url, json=qc_result.to_dict())
+    
+    return qc_result
+```
+
+### 6.5 Containerization
+
+#### Dockerfile
+
+The project includes a `Dockerfile` for containerized deployment:
+
+```dockerfile
+FROM python:3.11-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY src/ ./src/
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=10s CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"
+CMD ["uvicorn", "src.api:app", "--host", "0.0.0.0", "--port", "8000"]
+```
+
+#### Docker Compose
+
+Use `docker-compose.yml` for local development:
+
+```bash
+docker-compose up
+```
+
+#### Kubernetes Deployment
+
+Deploy to Kubernetes with health checks and horizontal scaling:
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: invoice-qc-service
+spec:
+  replicas: 3
+  template:
+    spec:
+      containers:
+      - name: api
+        image: invoice-qc-service:latest
+        ports:
+        - containerPort: 8000
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+```
+
+### 6.6 Integration Architecture Examples
+
+#### ETL Pipeline Integration
+```
+[File Upload] → [Document Classifier] → [Invoice QC Service] → [ERP Integration] → [Accounting System]
+```
+
+#### Event-Driven Architecture
+```
+[Invoice Email] → [Email Parser] → [S3 Storage] → [SQS Queue] → 
+[Invoice QC Service] → [SNS Topic] → [ERP Consumer] / [Review Queue]
+```
+
+#### API Gateway Pattern
+```
+[Client Apps] → [API Gateway] → [Invoice QC Service] → [Database] → [Notification Service]
+```
+
+### 6.7 Production Considerations
+
+- **Rate Limiting**: Implement rate limiting (e.g., `slowapi`) to prevent abuse
+- **Authentication**: Add API keys or OAuth2 for secure access
+- **Logging**: Structured logging (JSON format) for log aggregation
+- **Monitoring**: Export metrics to Prometheus, Datadog, or CloudWatch
+- **Error Handling**: Graceful degradation and retry logic
+- **Configuration**: Environment-based configuration for different environments
+- **Database**: Optional persistence layer for audit trails
+- **Caching**: Cache validation results for duplicate detection
+
+---
+
+## AI Usage Notes
+
+This section documents the use of AI tools in developing this project, including what worked well, what didn't, and lessons learned.
+
+### Tools Used
+
+- **Cursor AI / Claude (Anthropic)**: Primary coding assistant for implementation
+- **GitHub Copilot**: Inline code suggestions and autocomplete
+- **ChatGPT**: Initial design discussions and regex pattern help
+
+### Parts Where AI Was Helpful
+
+1. **FastAPI Scaffolding** (Part D)
+   - Generated initial FastAPI structure with endpoints
+   - Created Pydantic request/response models
+   - Set up CORS middleware configuration
+
+2. **Regex Patterns** (Part B - Extraction)
+   - German date format patterns (DD.MM.YYYY, "15. März 2024")
+   - German number format parsing (comma as decimal separator)
+   - Invoice number pattern matching
+   - VAT ID validation patterns
+
+3. **Pydantic Schema Design** (Part A)
+   - Initial schema structure suggestions
+   - Field validation patterns
+   - Nested model relationships (Party → Address)
+
+4. **Frontend React Components** (Part E)
+   - Initial component structure
+   - Tailwind CSS styling patterns
+   - TypeScript type definitions
+
+5. **Docker Configuration**
+   - Dockerfile structure
+   - Health check implementation
+   - Docker Compose setup
+
+6. **Documentation**
+   - README structure and formatting
+   - Code example formatting
+   - Integration pattern examples
+
+### AI Limitations & Corrections
+
+#### Example 1: CLI Implementation - Typer vs argparse
+
+**AI Suggestion**: Initially suggested using `typer` for the CLI, which seemed modern and type-safe.
+
+**Problem**: 
+- Encountered compatibility issues with parameter defaults (`B008` linting error)
+- `Parameter.make_metavar()` missing required argument error
+- More complex than needed for this use case
+
+**Solution**: Reverted to `argparse`, which is:
+- More stable and battle-tested
+- Better error messages
+- Simpler for straightforward CLI needs
+- No dependency on additional libraries
+
+**Lesson**: Modern doesn't always mean better. Sometimes the standard library solution is the right choice.
+
+#### Example 2: Error Message Formatting
+
+**AI Suggestion**: Initially suggested collapsing Pydantic validation errors into a single "parse_error" message.
+
+**Problem**: 
+- Lost granularity of which specific fields were missing or invalid
+- Made debugging difficult
+- Didn't match the required error format specification
+
+**Solution**: Implemented custom error parsing that:
+- Extracts individual field errors from Pydantic `ValidationError`
+- Formats each error with appropriate prefix (`missing_field:`, `format_invalid:`)
+- Provides actionable error messages per field
+
+**Code Example**:
+```python
+# AI's initial suggestion (too generic)
+errors = [f"parse_error: {str(e)}"]
+
+# Actual implementation (granular)
+for error in e.errors():
+    field_path = ".".join(str(loc) for loc in error.get("loc", []))
+    if error_type == "missing":
+        field_errors.append(f"missing_field: {field_path}")
+    elif field_path:
+        field_errors.append(f"format_invalid: {field_path} - {error_msg}")
+```
+
+**Lesson**: Always validate AI suggestions against actual requirements and user needs.
+
+#### Example 3: Invoice Detection Logic
+
+**AI Suggestion**: Use complex ML-based detection or heavy NLP processing.
+
+**Problem**:
+- Over-engineered for the use case
+- Would add significant dependencies
+- Too slow for fast pre-check requirement
+
+**Solution**: Implemented simple keyword-based detection:
+- Fast pre-check (first page only)
+- Lightweight keyword matching
+- Confidence scoring based on keyword density
+- Sufficient for filtering non-invoices quickly
+
+**Lesson**: Start simple, optimize only when needed. Fast and simple often beats complex.
+
+#### Example 4: Frontend State Management
+
+**AI Suggestion**: Use Redux or complex state management library.
+
+**Problem**:
+- Overkill for this simple application
+- Added unnecessary complexity
+- Larger bundle size
+
+**Solution**: Used React's built-in `useState` and `useMemo`:
+- Simple and sufficient
+- No additional dependencies
+- Easier to understand and maintain
+
+**Lesson**: Don't add complexity until you have a clear need for it.
+
+### Best Practices Learned
+
+1. **Always Review AI Code**: AI suggestions are starting points, not final solutions
+2. **Test Thoroughly**: AI-generated code often needs debugging and refinement
+3. **Understand the Why**: Don't blindly accept AI suggestions - understand the reasoning
+4. **Iterate Based on Requirements**: AI doesn't always understand context perfectly
+5. **Use AI for Boilerplate**: AI excels at scaffolding, less so at business logic
+6. **Validate Against Specs**: Always check AI output against actual requirements
+
+### AI Chat Logs
+
+Relevant AI conversation logs, screenshots, and notes are stored in the `/ai-notes/` directory:
+
+- `cli-typer-to-argparse.md` - Discussion about CLI framework choice
+- `error-formatting-iteration.md` - Error message format refinement
+- `invoice-detection-approach.md` - Simple vs complex detection discussion
+- `frontend-state-management.md` - State management decision
+
+*Note: Sensitive information has been redacted from these logs.*
 
 ---
 

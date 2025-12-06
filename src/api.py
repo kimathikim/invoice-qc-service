@@ -12,6 +12,7 @@ Usage:
     uvicorn src.api:app --reload --port 8000
 """
 
+import logging
 import tempfile
 from datetime import datetime
 from pathlib import Path
@@ -23,6 +24,13 @@ from pydantic import BaseModel, Field
 
 from src.extractor.invoice_extractor import InvoiceExtractor
 from src.validators.qc_validator import InvoiceQCValidator
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="Invoice QC API",
@@ -110,6 +118,7 @@ async def health_check() -> HealthResponse:
 
     Returns the service status and version information.
     """
+    logger.debug("Health check requested")
     return HealthResponse()
 
 
@@ -144,14 +153,20 @@ async def validate_json(request: InvoiceValidationRequest) -> ValidationResponse
     - Per-invoice validation results with errors/warnings
     - Aggregated summary statistics
     """
+    logger.info(f"Received request to validate {len(request.invoices)} invoice(s)")
+    
     if not request.invoices:
+        logger.warning("No invoices provided in request")
         raise HTTPException(status_code=400, detail="No invoices provided")
 
     # Run validation
+    logger.info("Starting validation of invoice JSON objects")
     qc_result = qc_validator.validate_from_dicts(request.invoices)
+    logger.info(f"Validation complete: {qc_result.summary.valid_invoices} valid, {qc_result.summary.invalid_invoices} invalid")
 
     # Build response
     summary_dict = qc_result.summary.to_dict()
+    logger.info(f"Validation summary: {summary_dict}")
 
     results = [
         ValidationResultItem(
@@ -162,6 +177,10 @@ async def validate_json(request: InvoiceValidationRequest) -> ValidationResponse
         )
         for r in qc_result.results
     ]
+    
+    logger.info(f"Returning {len(results)} validation result(s)")
+    for i, result in enumerate(results):
+        logger.info(f"  Result {i+1}: invoice_id={result.invoice_id}, is_valid={result.is_valid}, errors={len(result.errors)}")
 
     summary = ValidationSummaryResponse(
         total_invoices=summary_dict["total_invoices"],
@@ -198,7 +217,10 @@ async def extract_and_validate_pdfs(
     - Validation results per invoice
     - Extracted invoice data
     """
+    logger.info(f"Received request to extract and validate {len(files)} file(s)")
+    
     if not files:
+        logger.warning("No files provided in request")
         raise HTTPException(status_code=400, detail="No files provided")
 
     extracted_invoices: list[dict[str, Any]] = []
@@ -209,10 +231,13 @@ async def extract_and_validate_pdfs(
 
     # Process each uploaded file
     for upload_file in files:
+        logger.info(f"Processing file: {upload_file.filename}")
         if not upload_file.filename:
+            logger.warning("Skipping file with no filename")
             continue
 
         if not upload_file.filename.lower().endswith(".pdf"):
+            logger.warning(f"File {upload_file.filename} is not a PDF")
             extraction_errors[upload_file.filename] = ["Not a PDF file"]
             failed += 1
             continue
@@ -223,11 +248,17 @@ async def extract_and_validate_pdfs(
                 content = await upload_file.read()
                 tmp.write(content)
                 tmp_path = Path(tmp.name)
+            
+            logger.info(f"Saved {upload_file.filename} to temp file: {tmp_path}")
 
             # Extract invoice data
+            logger.info(f"Starting extraction for {upload_file.filename}")
             result = extractor.extract(tmp_path)
+            logger.info(f"Extraction result for {upload_file.filename}: is_valid={result.is_valid}, has_invoice={result.invoice is not None}, errors={len(result.errors) if result.errors else 0}")
 
-            if result.invoice:
+            # Only consider extraction successful if invoice exists AND extraction is valid (no errors)
+            if result.invoice and result.is_valid:
+                logger.info(f"Successfully extracted invoice from {upload_file.filename}: invoice_number={result.invoice.invoice_number}")
                 # Build extracted invoice dict
                 invoice_dict = {
                     "invoice_number": result.invoice.invoice_number,
@@ -248,14 +279,24 @@ async def extract_and_validate_pdfs(
                 extracted_invoices.append(invoice_dict)
                 invoices_for_validation.append(result.invoice)
                 successful += 1
+                logger.info(f"Added {upload_file.filename} to validation queue (successful extraction)")
             else:
-                extraction_errors[upload_file.filename] = result.errors or ["Extraction failed"]
+                # Extraction failed - either no invoice or extraction had errors
+                if result.invoice:
+                    error_msg = result.errors or ["Extraction completed but has validation errors"]
+                    logger.warning(f"Extraction has errors for {upload_file.filename} (invoice created but invalid): {error_msg}")
+                else:
+                    error_msg = result.errors or ["Extraction failed - no invoice created"]
+                    logger.warning(f"Extraction failed for {upload_file.filename}: {error_msg}")
+                extraction_errors[upload_file.filename] = error_msg
                 failed += 1
 
             # Cleanup temp file
             tmp_path.unlink(missing_ok=True)
+            logger.debug(f"Cleaned up temp file: {tmp_path}")
 
         except Exception as e:
+            logger.error(f"Exception processing {upload_file.filename}: {str(e)}", exc_info=True)
             extraction_errors[upload_file.filename] = [str(e)]
             failed += 1
 
@@ -265,6 +306,30 @@ async def extract_and_validate_pdfs(
     else:
         # No invoices to validate - return empty result
         qc_result = qc_validator.validate_batch([])
+
+    # Add validation results for failed extractions
+    # These should be marked as invalid since extraction failed
+    if extraction_errors:
+        logger.info(f"Adding {len(extraction_errors)} failed extraction(s) to validation results")
+        for filename, errors in extraction_errors.items():
+            # Ensure errors is a list
+            error_list = errors if isinstance(errors, list) else [str(errors)]
+            logger.info(f"Marking {filename} as invalid due to extraction failure: {error_list}")
+            # Create a validation result for failed extraction
+            failed_result = ValidationResultItem(
+                invoice_id=filename,
+                is_valid=False,
+                errors=[f"extraction_failed: {err}" for err in error_list],
+                warnings=[],
+            )
+            qc_result.results.append(failed_result)
+            # Update summary counts
+            qc_result.summary.total_invoices += 1
+            qc_result.summary.invalid_invoices += 1
+            # Update error counts
+            for err in error_list:
+                error_key = f"extraction_failed: {err}"
+                qc_result.summary.error_counts[error_key] = qc_result.summary.error_counts.get(error_key, 0) + 1
 
     # Build validation response
     summary_dict = qc_result.summary.to_dict()
@@ -290,16 +355,27 @@ async def extract_and_validate_pdfs(
 
     validation_response = ValidationResponse(summary=validation_summary, results=validation_results)
 
-    return ExtractAndValidateResponse(
+    # Format extraction errors for response (ensure all are lists)
+    formatted_extraction_errors = {}
+    if extraction_errors:
+        for filename, errors in extraction_errors.items():
+            formatted_extraction_errors[filename] = errors if isinstance(errors, list) else [str(errors)]
+        logger.info(f"Extraction errors in response: {formatted_extraction_errors}")
+
+    response = ExtractAndValidateResponse(
         extraction={
             "total_files": len(files),
             "successful": successful,
             "failed": failed,
-            "errors": extraction_errors if extraction_errors else None,
+            "errors": formatted_extraction_errors if formatted_extraction_errors else None,
         },
         validation=validation_response,
         extracted_invoices=extracted_invoices,
     )
+    
+    logger.info(f"Returning response: {successful} successful extractions, {failed} failed, {len(validation_results)} validation results")
+    logger.info(f"Extraction errors included: {bool(formatted_extraction_errors)}")
+    return response
 
 
 # ============================================================================

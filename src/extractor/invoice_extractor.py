@@ -74,9 +74,20 @@ class InvoiceExtractor:
         "gross_total",
     ]
 
-    def __init__(self) -> None:
-        """Initialize the invoice extractor"""
+    def __init__(self, enable_fast_detection: bool = True) -> None:
+        """
+        Initialize the invoice extractor
+        
+        Args:
+            enable_fast_detection: If True, quickly check if PDF is an invoice before full extraction
+        """
         self.text_extractor = PDFTextExtractor(preserve_layout=True)
+        self.enable_fast_detection = enable_fast_detection
+        if enable_fast_detection:
+            from src.extractor.invoice_detector import InvoiceDetector
+            self.invoice_detector = InvoiceDetector(min_confidence=0.3)
+        else:
+            self.invoice_detector = None
         self.line_item_extractor = LineItemExtractor()
 
     def extract(self, pdf_path: str | Path) -> InvoiceExtractionResult:
@@ -94,6 +105,24 @@ class InvoiceExtractor:
         warnings: list[str] = []
 
         try:
+            # Step 0: Fast invoice detection (skip if not an invoice)
+            if self.enable_fast_detection and self.invoice_detector:
+                logger.info(f"Quick invoice detection for {pdf_path.name}")
+                is_invoice, confidence, reason = self.invoice_detector.is_likely_invoice(pdf_path, max_pages=1)
+                if not is_invoice:
+                    logger.warning(f"PDF does not appear to be an invoice: {reason}")
+                    return InvoiceExtractionResult(
+                        invoice=None,
+                        is_valid=False,
+                        errors=[f"Not an invoice: {reason}"],
+                        warnings=[],
+                        extraction_metadata={
+                            "source_file": str(pdf_path),
+                            "invoice_detection_confidence": confidence,
+                        },
+                    )
+                logger.info(f"Invoice detection passed (confidence: {confidence:.2f}), proceeding with extraction")
+
             # Step 1: Extract text from PDF
             document = self.text_extractor.extract(pdf_path)
             logger.info(f"Extracted {document.page_count} pages from {pdf_path.name}")

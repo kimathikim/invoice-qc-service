@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from pydantic import ValidationError
+
 from src.schemas.address import Address
 from src.schemas.invoice import Invoice
 from src.validators.base import ValidationCategory, ValidationResult, ValidationSeverity
@@ -456,8 +458,52 @@ class InvoiceQCValidator:
                 normalized_dict = self._normalize_invoice_dict(inv_dict)
                 invoice = Invoice.model_validate(normalized_dict)
                 invoices.append(invoice)
+            except ValidationError as e:
+                # Parse Pydantic validation errors into individual field errors
+                invoice_id = (
+                    inv_dict.get("invoice_number")
+                    or inv_dict.get("_source_file")
+                    or inv_dict.get("source_file")
+                    or f"invoice_{i}"
+                )
+                
+                # Extract individual field errors from Pydantic ValidationError
+                field_errors: list[str] = []
+                for error in e.errors():
+                    # Get field location (e.g., ("invoice_number",) or ("seller", "name"))
+                    loc = error.get("loc", ())
+                    error_type = error.get("type", "validation_error")
+                    error_msg = error.get("msg", "Validation failed")
+                    
+                    # Build field path
+                    if loc:
+                        # Join location tuple into field path (e.g., "invoice_number" or "seller.name")
+                        field_path = ".".join(str(loc_item) for loc_item in loc if loc_item != "__root__")
+                        
+                        # Format based on error type
+                        if error_type == "missing":
+                            field_errors.append(f"missing_field: {field_path}")
+                        elif error_type in ("value_error", "type_error"):
+                            field_errors.append(f"format_invalid: {field_path} - {error_msg}")
+                        else:
+                            field_errors.append(f"parse_error: {field_path} - {error_msg}")
+                    else:
+                        # No specific field, use general error message
+                        field_errors.append(f"parse_error: {error_msg}")
+                
+                # If no individual errors extracted, use the full error message
+                if not field_errors:
+                    field_errors = [f"parse_error: {str(e)}"]
+                
+                parse_errors.append(
+                    InvoiceQCResult(
+                        invoice_id=str(invoice_id),
+                        is_valid=False,
+                        errors=field_errors,
+                    )
+                )
             except Exception as e:
-                # Create a QC result for parse failures
+                # Handle non-Pydantic exceptions
                 invoice_id = (
                     inv_dict.get("invoice_number")
                     or inv_dict.get("_source_file")

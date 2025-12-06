@@ -1,0 +1,38 @@
+{
+  "results": [
+    {
+      "invoice_id": "UFNR34343",
+      "is_valid": true,
+      "errors": []
+    },
+    {
+      "invoice_id": "UFNR234953",
+      "is_valid": true,
+      "errors": []
+    },
+    {
+      "invoice_id": "UFNR34869",
+      "is_valid": true,
+      "errors": []
+    },
+    {
+      "invoice_id": "UFNR123456",
+      "is_valid": true,
+      "errors": []
+    },
+    {
+      "invoice_id": "UFNR89493",
+      "is_valid": true,
+      "errors": []
+    }
+  ],
+  "summary": {
+    "total_invoices": 5,
+    "valid_invoices": 5,
+    "invalid_invoices": 0,
+    "error_counts": {},
+    "warning_counts": null,
+    "validation_timestamp": "2025-12-06T21:40:41.265844",
+    "validity_rate": "100.0%"
+  }
+}

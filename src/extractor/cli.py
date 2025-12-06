@@ -79,12 +79,26 @@ def cmd_extract(args: argparse.Namespace) -> int:
 
     console.print(table)
 
-    if result.errors:
-        console.print("\n[yellow]Files with errors:[/yellow]")
-        for file_path, errors in result.errors.items():
+    # Show extraction errors from both failed files and files with extraction errors
+    all_errors: dict[str, list[str]] = {}
+    
+    # Add errors from failed extractions
+    all_errors.update(result.errors)
+    
+    # Also check for extraction errors in results (files that created invoice but have errors)
+    for res in result.results:
+        if not res.get("_is_valid", True) and res.get("_errors"):
+            source_file = res.get("_source_file", "unknown")
+            all_errors[source_file] = res.get("_errors", [])
+    
+    if all_errors:
+        console.print("\n[yellow]Files with extraction errors:[/yellow]")
+        for file_path, errors in all_errors.items():
             console.print(f"  [red]{Path(file_path).name}[/red]")
-            for error in errors[:3]:
+            for error in errors[:5]:  # Show up to 5 errors
                 console.print(f"    • {error}")
+            if len(errors) > 5:
+                console.print(f"    ... and {len(errors) - 5} more error(s)")
 
     console.print(f"\n[green]✓[/green] Extraction complete: {output}")
     return 0
@@ -192,16 +206,29 @@ def cmd_full_run(args: argparse.Namespace) -> int:
     # Step 2: Collect Invoice objects for validation
     console.print("\n[bold blue]Step 2: Validating invoices[/bold blue]")
 
-    # Re-extract to get Invoice objects
+    # Use already extracted invoices from batch_result, but also collect extraction errors
     invoices = []
-    pattern = "**/*.pdf" if args.recursive else "*.pdf"
-    for pdf_file in pdf_dir.glob(pattern):
-        try:
-            result = extractor.extract(pdf_file)
-            if result.invoice:
-                invoices.append(result.invoice)
-        except Exception:
-            pass
+    extraction_errors: dict[str, list[str]] = {}
+    
+    # Collect invoices and extraction errors from batch results
+    for res in batch_result.results:
+        if res.get("_is_valid") and res.get("invoice_number"):
+            # Re-extract to get Invoice object for validation
+            source_file = res.get("_source_file")
+            if source_file:
+                try:
+                    result = extractor.extract(Path(source_file))
+                    if result.invoice and result.is_valid:
+                        invoices.append(result.invoice)
+                    elif result.invoice and not result.is_valid:
+                        # Invoice created but has extraction errors
+                        extraction_errors[source_file] = result.errors or []
+                except Exception as e:
+                    extraction_errors[source_file] = [str(e)]
+        elif res.get("_errors"):
+            # Failed extraction
+            source_file = res.get("_source_file", "unknown")
+            extraction_errors[source_file] = res.get("_errors", [])
 
     # Run validation
     qc_validator = InvoiceQCValidator()
@@ -215,6 +242,7 @@ def cmd_full_run(args: argparse.Namespace) -> int:
             "total_files": batch_result.total_files,
             "successful": batch_result.successful,
             "failed": batch_result.failed,
+            "errors": extraction_errors if extraction_errors else None,
         },
         "validation": qc_result.to_dict(include_details=args.verbose),
         "invoices": batch_result.results,
@@ -248,7 +276,15 @@ def cmd_full_run(args: argparse.Namespace) -> int:
 
     console.print(table)
 
-    # Print top errors
+    # Print extraction errors
+    if extraction_errors:
+        console.print("\n[yellow]Extraction Errors:[/yellow]")
+        for file_path, errors in list(extraction_errors.items())[:5]:
+            console.print(f"  [red]{Path(file_path).name}[/red]")
+            for error in errors[:2]:
+                console.print(f"    • {error}")
+    
+    # Print top validation errors
     if summary.error_counts:
         console.print("\n[yellow]Top Validation Errors:[/yellow]")
         sorted_errors = sorted(summary.error_counts.items(), key=lambda x: x[1], reverse=True)
