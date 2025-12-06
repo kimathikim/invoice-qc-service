@@ -68,7 +68,7 @@ def invalid_invoice_missing_buyer() -> Invoice:
 @pytest.fixture
 def invalid_invoice_tax_mismatch() -> Invoice:
     """Create an invoice with incorrect tax calculation - should fail BIZ-002
-    
+
     BIZ-002 checks: net_total + tax_amount = gross_total
     This invoice has: 100 + 19 != 130 (should be 119)
     """
@@ -145,7 +145,10 @@ class TestValidationSummary:
             total_invoices=10,
             valid_invoices=7,
             invalid_invoices=3,
-            error_counts={"missing_field: buyer_name": 2, "business_rule_failed: tax_calculation_incorrect": 1},
+            error_counts={
+                "missing_field: buyer_name": 2,
+                "business_rule_failed: tax_calculation_incorrect": 1,
+            },
             warning_counts={"anomaly_detected: suspiciously_high_total": 1},
         )
         d = summary.to_dict()
@@ -303,4 +306,3 @@ class TestErrorMessageFormat:
         result = qc_validator.validate_invoice(invalid_invoice_tax_mismatch)
         business_errors = [e for e in result.errors if e.startswith("business_rule_failed:")]
         assert len(business_errors) > 0
-
