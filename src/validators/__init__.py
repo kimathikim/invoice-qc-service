@@ -2,6 +2,12 @@
 Invoice Validation Rules
 
 This module exports all validation rule classes and the main validator.
+
+Part C: Validation Core exports:
+- InvoiceQCValidator: Batch validation of invoices
+- InvoiceQCResult: Per-invoice validation result
+- ValidationSummary: Aggregated validation summary
+- BatchQCResult: Complete batch validation result
 """
 
 from src.validators.anomaly import (
@@ -33,6 +39,12 @@ from src.validators.completeness import (
 )
 from src.validators.duplicate import DuplicateInvoiceCheck
 from src.validators.format import CurrencyValid, DateInReasonableRange, InvoiceNumberFormat
+from src.validators.qc_validator import (
+    BatchQCResult,
+    InvoiceQCResult,
+    InvoiceQCValidator,
+    ValidationSummary,
+)
 from src.validators.validator import InvoiceValidator
 
 __all__ = [
@@ -41,8 +53,13 @@ __all__ = [
     "ValidationResult",
     "ValidationCategory",
     "ValidationSeverity",
-    # Main validator
+    # Main validator (Part A)
     "InvoiceValidator",
+    # QC Validator (Part C)
+    "InvoiceQCValidator",
+    "InvoiceQCResult",
+    "ValidationSummary",
+    "BatchQCResult",
     # Completeness rules
     "InvoiceNumberRequired",
     "InvoiceDateRequired",

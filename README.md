@@ -381,6 +381,145 @@ The extraction module (`src/extractor/`) implements PDF invoice extraction with:
 
 ---
 
+## Part C: Validation Core (JSON → QC Results)
+
+The validation core module (`src/validators/qc_validator.py`) consumes invoice objects from the extractor and applies all rules from Part A.
+
+### Per-Invoice Validation Result
+
+Each invoice returns a structured result:
+
+```json
+{
+  "invoice_id": "INV-001",
+  "is_valid": false,
+  "errors": [
+    "missing_field: buyer_name",
+    "business_rule_failed: tax_calculation_incorrect"
+  ],
+  "warnings": [
+    "anomaly_detected: suspiciously_high_total"
+  ]
+}
+```
+
+### Error Message Format
+
+Error messages follow a standardized format tied to the validation rules documented above:
+
+| Category | Prefix | Example |
+|----------|--------|---------|
+| Completeness (COMP-*) | `missing_field:` | `missing_field: buyer_name` |
+| Format (FMT-*) | `format_invalid:` | `format_invalid: date_out_of_range` |
+| Business (BIZ-*) | `business_rule_failed:` | `business_rule_failed: tax_calculation_incorrect` |
+| Anomaly (ANOM-*) | `anomaly_detected:` | `anomaly_detected: suspiciously_high_total` |
+| Duplicate (DUP-*) | `duplicate_detected:` | `duplicate_detected: duplicate_invoice` |
+
+### Validation Summary
+
+The batch validator also computes an aggregated summary:
+
+```json
+{
+  "total_invoices": 10,
+  "valid_invoices": 7,
+  "invalid_invoices": 3,
+  "error_counts": {
+    "missing_field: buyer_name": 2,
+    "business_rule_failed: tax_calculation_incorrect": 1
+  },
+  "warning_counts": {
+    "anomaly_detected: suspiciously_high_total": 1
+  },
+  "validation_timestamp": "2024-01-15T10:30:00",
+  "validity_rate": "70.0%"
+}
+```
+
+### Python API Usage
+
+```python
+from src.validators import InvoiceQCValidator, BatchQCResult
+from src.extractor import BatchProcessor
+
+# Extract invoices from PDFs
+processor = BatchProcessor()
+batch = processor.process_folder("./invoices/")
+
+# Get Invoice objects from extraction results
+invoices = []
+for result in batch.results:
+    if hasattr(result, 'invoice') and result.invoice:
+        invoices.append(result.invoice)
+
+# Validate the batch
+qc_validator = InvoiceQCValidator()
+qc_result: BatchQCResult = qc_validator.validate_batch(invoices)
+
+# Access per-invoice results
+for result in qc_result.results:
+    print(f"Invoice {result.invoice_id}: {'✓' if result.is_valid else '✗'}")
+    if not result.is_valid:
+        for error in result.errors:
+            print(f"  - {error}")
+
+# Access summary
+summary = qc_result.summary
+print(f"\nSummary: {summary.valid_invoices}/{summary.total_invoices} valid ({summary.to_dict()['validity_rate']})")
+
+# Export to JSON
+import json
+print(json.dumps(qc_result.to_dict(), indent=2))
+```
+
+### Validating from JSON/Dicts
+
+If you have invoice data as dictionaries (e.g., parsed from JSON):
+
+```python
+import json
+from src.validators import InvoiceQCValidator
+
+# Load invoice data from JSON
+with open("extracted_invoices.json") as f:
+    invoice_data = json.load(f)
+
+# Validate using convenience method
+qc_validator = InvoiceQCValidator()
+qc_result = qc_validator.validate_from_dicts(invoice_data["invoices"])
+
+# Results
+print(json.dumps(qc_result.to_dict(), indent=2))
+```
+
+### Rule Mapping Reference
+
+The validation core applies rules from Part A and maps them to error messages:
+
+| Rule ID | Rule Name | Error Message |
+|---------|-----------|---------------|
+| COMP-001 | Invoice Number Required | `missing_field: invoice_number` |
+| COMP-002 | Invoice Date Required | `missing_field: invoice_date` |
+| COMP-003 | Seller Name Required | `missing_field: seller_name` |
+| COMP-004 | Buyer Name Required | `missing_field: buyer_name` |
+| COMP-005 | Totals Required | `missing_field: totals` |
+| COMP-006 | Line Items Required | `missing_field: line_items` |
+| FMT-001 | Date in Reasonable Range | `format_invalid: date_out_of_range` |
+| FMT-002 | Valid Currency Code | `format_invalid: invalid_currency` |
+| FMT-003 | Invoice Number Format | `format_invalid: invalid_invoice_number_format` |
+| BIZ-001 | Line Items Sum Matches Net Total | `business_rule_failed: line_items_net_total_mismatch` |
+| BIZ-002 | Tax Calculation Correct | `business_rule_failed: tax_calculation_incorrect` |
+| BIZ-003 | Tax Rate Reasonable | `business_rule_failed: tax_rate_unreasonable` |
+| BIZ-004 | Due Date After Invoice Date | `business_rule_failed: due_date_before_invoice_date` |
+| BIZ-005 | Line Item Calculation Correct | `business_rule_failed: line_item_calculation_incorrect` |
+| ANOM-001 | Totals Not Negative | `anomaly_detected: negative_totals` |
+| ANOM-002 | Line Item Positions Sequential | `anomaly_detected: non_sequential_positions` |
+| ANOM-003 | Suspiciously High Total | `anomaly_detected: suspiciously_high_total` |
+| ANOM-004 | Suspiciously Low Total | `anomaly_detected: suspiciously_low_total` |
+| DUP-001 | Duplicate Invoice Detection | `duplicate_detected: duplicate_invoice` |
+
+---
+
 ## Testing
 
 ```bash
