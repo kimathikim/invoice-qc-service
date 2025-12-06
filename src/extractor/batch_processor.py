@@ -180,30 +180,44 @@ class BatchProcessor:
                 "seller_name": invoice_dict.get("seller", {}).get("name"),
                 "buyer_name": invoice_dict.get("buyer", {}).get("name"),
                 "currency": currency,
-                "net_total": float(invoice_dict.get("net_total", 0))
-                if invoice_dict.get("net_total") is not None
-                else None,
-                "tax_amount": float(invoice_dict.get("tax_amount", 0))
-                if invoice_dict.get("tax_amount") is not None
-                else None,
-                "gross_total": float(invoice_dict.get("gross_total", 0))
-                if invoice_dict.get("gross_total") is not None
-                else None,
+                "net_total": (
+                    float(invoice_dict.get("net_total", 0))
+                    if invoice_dict.get("net_total") is not None
+                    else None
+                ),
+                "tax_amount": (
+                    float(invoice_dict.get("tax_amount", 0))
+                    if invoice_dict.get("tax_amount") is not None
+                    else None
+                ),
+                "gross_total": (
+                    float(invoice_dict.get("gross_total", 0))
+                    if invoice_dict.get("gross_total") is not None
+                    else None
+                ),
                 "line_items": [
                     {
-                        "position": int(item.get("position"))
-                        if item.get("position") is not None
-                        else (idx + 1),
+                        "position": (
+                            int(item.get("position"))
+                            if item.get("position") is not None
+                            else (idx + 1)
+                        ),
                         "description": item.get("description"),
-                        "quantity": float(item.get("quantity", 0))
-                        if item.get("quantity") is not None
-                        else None,
-                        "unit_price": float(item.get("unit_price", 0))
-                        if item.get("unit_price") is not None
-                        else None,
-                        "line_total": float(item.get("line_total", 0))
-                        if item.get("line_total") is not None
-                        else None,
+                        "quantity": (
+                            float(item.get("quantity", 0))
+                            if item.get("quantity") is not None
+                            else None
+                        ),
+                        "unit_price": (
+                            float(item.get("unit_price", 0))
+                            if item.get("unit_price") is not None
+                            else None
+                        ),
+                        "line_total": (
+                            float(item.get("line_total", 0))
+                            if item.get("line_total") is not None
+                            else None
+                        ),
                     }
                     for idx, item in enumerate(invoice_dict.get("line_items", []))
                 ],
