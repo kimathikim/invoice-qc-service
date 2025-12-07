@@ -115,9 +115,7 @@ class BatchProcessor:
                 errors[str(pdf_file)] = [str(e)]
                 results.append(
                     {
-                        "source_file": str(pdf_file),
-                        "_is_valid": False,
-                        "_errors": [str(e)],
+                        "_source_file": str(pdf_file),
                     }
                 )
 
@@ -221,30 +219,25 @@ class BatchProcessor:
                     }
                     for idx, item in enumerate(invoice_dict.get("line_items", []))
                 ],
-                # Metadata (only for internal use, can be filtered out)
+                # Only include source file for tracking, validation metadata will be added during validation
                 "_source_file": str(pdf_file),
-                "_is_valid": result.is_valid,
-                "_confidence": result.extraction_metadata.get("confidence_score", 0),
-                "_errors": result.errors if result.errors else None,
-                "_warnings": result.warnings if result.warnings else None,
             }
 
-            # Remove None values for cleaner output (but keep metadata)
+            # Remove None values for cleaner output
             clean_output = {}
             for k, v in output.items():
                 if k.startswith("_"):
-                    # Always include metadata fields
+                    # Always include source file metadata
                     clean_output[k] = v
                 elif v is not None:
                     clean_output[k] = v
             return clean_output
 
         else:
+            # For failed extractions, only include source file
+            # Validation metadata will be added during validation
             return {
                 "_source_file": str(pdf_file),
-                "_is_valid": False,
-                "_errors": result.errors,
-                "_warnings": result.warnings,
             }
 
     def save_results(

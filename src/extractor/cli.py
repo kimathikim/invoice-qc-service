@@ -79,17 +79,11 @@ def cmd_extract(args: argparse.Namespace) -> int:
 
     console.print(table)
 
-    # Show extraction errors from both failed files and files with extraction errors
+    # Show extraction errors from failed files
     all_errors: dict[str, list[str]] = {}
 
-    # Add errors from failed extractions
+    # Add errors from failed extractions (stored in result.errors)
     all_errors.update(result.errors)
-
-    # Also check for extraction errors in results (files that created invoice but have errors)
-    for res in result.results:
-        if not res.get("_is_valid", True) and res.get("_errors"):
-            source_file = res.get("_source_file", "unknown")
-            all_errors[source_file] = res.get("_errors", [])
 
     if all_errors:
         console.print("\n[yellow]Files with extraction errors:[/yellow]")
@@ -212,23 +206,26 @@ def cmd_full_run(args: argparse.Namespace) -> int:
 
     # Collect invoices and extraction errors from batch results
     for res in batch_result.results:
-        if res.get("_is_valid") and res.get("invoice_number"):
-            # Re-extract to get Invoice object for validation
-            source_file = res.get("_source_file")
-            if source_file:
-                try:
-                    result = extractor.extract(Path(source_file))
-                    if result.invoice and result.is_valid:
-                        invoices.append(result.invoice)
-                    elif result.invoice and not result.is_valid:
-                        # Invoice created but has extraction errors
-                        extraction_errors[source_file] = result.errors or []
-                except Exception as e:
-                    extraction_errors[source_file] = [str(e)]
-        elif res.get("_errors"):
-            # Failed extraction
-            source_file = res.get("_source_file", "unknown")
-            extraction_errors[source_file] = res.get("_errors", [])
+        source_file = res.get("_source_file")
+        if not source_file:
+            continue
+
+        # Check if this file had extraction errors
+        if source_file in batch_result.errors:
+            extraction_errors[source_file] = batch_result.errors[source_file]
+            continue
+
+        # If result has invoice_number, it's a successful extraction - re-extract to get Invoice object
+        if res.get("invoice_number"):
+            try:
+                result = extractor.extract(Path(source_file))
+                if result.invoice and result.is_valid:
+                    invoices.append(result.invoice)
+                elif result.invoice and not result.is_valid:
+                    # Invoice created but has extraction errors
+                    extraction_errors[source_file] = result.errors or []
+            except Exception as e:
+                extraction_errors[source_file] = [str(e)]
 
     # Run validation
     qc_validator = InvoiceQCValidator()

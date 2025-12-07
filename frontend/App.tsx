@@ -1,12 +1,12 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { 
-  UploadCloud, 
-  FileJson, 
-  FileText, 
-  Filter, 
-  Search, 
-  ChevronDown, 
-  ChevronRight, 
+import {
+  UploadCloud,
+  FileJson,
+  FileText,
+  Filter,
+  Search,
+  ChevronDown,
+  ChevronRight,
   AlertTriangle,
   Check,
   Loader2
@@ -27,7 +27,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 6;
-  
+
   // File input ref
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -43,22 +43,22 @@ export default function App() {
   // Filtered Invoices
   const filteredInvoices = useMemo(() => {
     let filtered = invoices;
-    
+
     // Filter by status
     if (filterStatus !== 'ALL') {
       filtered = filtered.filter(i => i.status === filterStatus);
     }
-    
+
     // Filter by search query (invoice ID or vendor name)
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase().trim();
-      filtered = filtered.filter(i => 
+      filtered = filtered.filter(i =>
         (i.invoiceId?.toLowerCase().includes(query)) ||
         (i.vendorName?.toLowerCase().includes(query)) ||
         (i.fileName?.toLowerCase().includes(query))
       );
     }
-    
+
     return filtered;
   }, [invoices, filterStatus, searchQuery]);
 
@@ -80,10 +80,10 @@ export default function App() {
   // Handlers
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files?.length) return;
-    
+
     setIsLoading(true);
     const files = Array.from(e.target.files) as File[];
-    
+
     try {
       const newInvoices = await InvoiceService.uploadPdfs(files);
       setInvoices(prev => [...newInvoices, ...prev]);
@@ -127,7 +127,7 @@ export default function App() {
     <div className="flex h-screen bg-gray-50 text-slate-900 font-sans overflow-hidden">
       {/* Main Content */}
       <main className="w-full flex flex-col h-screen overflow-hidden">
-        
+
         {/* Header */}
         <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-8 shadow-sm z-10">
           <h1 className="text-lg font-semibold text-gray-800">Validation Console</h1>
@@ -135,43 +135,43 @@ export default function App() {
 
         {/* Scrollable Content Area */}
         <div className="flex-1 overflow-y-auto custom-scrollbar p-8">
-          
+
           {/* Stats Row */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-            <StatsCard 
-              label="Total Invoices" 
-              value={stats.total} 
-              icon={FileText} 
-              colorClass="text-brand-600" 
-              bgClass="bg-brand-50" 
+            <StatsCard
+              label="Total Invoices"
+              value={stats.total}
+              icon={FileText}
+              colorClass="text-brand-600"
+              bgClass="bg-brand-50"
             />
-            <StatsCard 
-              label="Valid" 
-              value={stats.valid} 
-              icon={Check} 
-              colorClass="text-emerald-600" 
-              bgClass="bg-emerald-50" 
+            <StatsCard
+              label="Valid"
+              value={stats.valid}
+              icon={Check}
+              colorClass="text-emerald-600"
+              bgClass="bg-emerald-50"
             />
-            <StatsCard 
-              label="Invalid" 
-              value={stats.invalid} 
-              icon={AlertTriangle} 
-              colorClass="text-red-600" 
-              bgClass="bg-red-50" 
+            <StatsCard
+              label="Invalid"
+              value={stats.invalid}
+              icon={AlertTriangle}
+              colorClass="text-red-600"
+              bgClass="bg-red-50"
             />
           </div>
 
           {/* Action Area */}
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 mb-8 overflow-hidden">
             <div className="border-b border-gray-200 flex">
-              <button 
+              <button
                 onClick={() => setActiveTab('upload')}
                 className={`flex items-center gap-2 px-6 py-4 text-sm font-medium transition-colors ${activeTab === 'upload' ? 'text-brand-600 border-b-2 border-brand-600 bg-brand-50/30' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
               >
                 <UploadCloud className="w-4 h-4" />
                 Upload PDF
               </button>
-              <button 
+              <button
                 onClick={() => setActiveTab('json')}
                 className={`flex items-center gap-2 px-6 py-4 text-sm font-medium transition-colors ${activeTab === 'json' ? 'text-brand-600 border-b-2 border-brand-600 bg-brand-50/30' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
               >
@@ -181,15 +181,15 @@ export default function App() {
 
             <div className="p-8">
               {activeTab === 'upload' ? (
-                <div 
+                <div
                   className="border-2 border-dashed border-gray-300 rounded-xl p-12 text-center hover:border-brand-500 hover:bg-brand-50/20 transition-all cursor-pointer group"
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  <input 
-                    type="file" 
-                    multiple 
-                    accept=".pdf" 
-                    className="hidden" 
+                  <input
+                    type="file"
+                    multiple
+                    accept=".pdf"
+                    className="hidden"
                     ref={fileInputRef}
                     onChange={handleFileUpload}
                   />
@@ -210,7 +210,7 @@ export default function App() {
                     onChange={(e) => setJsonInput(e.target.value)}
                   ></textarea>
                   <div className="flex justify-end mt-4">
-                     <button 
+                    <button
                       onClick={handleJsonSubmit}
                       disabled={isLoading || !jsonInput.trim()}
                       className="px-6 py-2 bg-brand-600 hover:bg-brand-700 text-white font-medium rounded-lg shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center gap-2"
@@ -246,9 +246,9 @@ export default function App() {
               <div className="flex items-center gap-2">
                 <div className="relative">
                   <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input 
-                    type="text" 
-                    placeholder="Search invoice ID or vendor..." 
+                  <input
+                    type="text"
+                    placeholder="Search invoice ID or vendor..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="pl-9 pr-4 py-1.5 text-sm text-gray-900 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none w-64 placeholder:text-gray-400"
@@ -284,17 +284,17 @@ export default function App() {
                     <tr>
                       <td colSpan={7} className="px-6 py-24 text-center text-gray-400">
                         <div className="flex flex-col items-center">
-                           <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-3">
-                             <FileText className="w-6 h-6 text-gray-300" />
-                           </div>
-                           <p>No invoices found matching criteria.</p>
+                          <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-3">
+                            <FileText className="w-6 h-6 text-gray-300" />
+                          </div>
+                          <p>No invoices found matching criteria.</p>
                         </div>
                       </td>
                     </tr>
                   ) : (
                     paginatedInvoices.map((inv) => (
                       <React.Fragment key={inv.id}>
-                        <tr 
+                        <tr
                           onClick={() => toggleRow(inv.id)}
                           className={`hover:bg-gray-50 cursor-pointer transition-colors ${expandedRows.has(inv.id) ? 'bg-gray-50' : ''}`}
                         >
@@ -342,7 +342,7 @@ export default function App() {
                                 ) : (
                                   <div className="flex items-center gap-2 text-emerald-600 bg-emerald-50 border border-emerald-100 p-3 rounded-lg max-w-md">
                                     <Check className="w-4 h-4" />
-                                    <span className="text-sm font-medium">No validation errors found. Invoice is ready for export.</span>
+                                    <span className="text-sm font-medium">No validation errors found.</span>
                                   </div>
                                 )}
                               </div>
@@ -355,7 +355,7 @@ export default function App() {
                 </tbody>
               </table>
             </div>
-            
+
             {/* Pagination Footer */}
             {totalPages > 0 && (
               <div className="px-6 py-4 border-t border-gray-200 flex items-center justify-between bg-gray-50">
