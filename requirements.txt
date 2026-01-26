@@ -5,7 +5,7 @@ pydantic==2.10.3
 pydantic-settings==2.6.1
 fastapi==0.115.6
 uvicorn==0.32.1
-python-multipart==0.0.19
+python-multipart==0.0.22
 typer==0.13.1
 rich==13.9.4
 python-dateutil==2.9.0
